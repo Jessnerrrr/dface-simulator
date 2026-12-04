@@ -1,0 +1,3429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DFACE // Formal Language Lab — DFA &amp; NFA/RFA Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    const _origWarn = console.warn;
+    console.warn = function (...args) {
+      if (typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) return;
+      _origWarn.apply(console, args);
+    };
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            paper: '#FAF9F6',
+            hairline: '#E2E0D8',
+            ink: '#18181B',
+            terracotta: '#D94E34',
+            cobalt: '#2563EB',
+            emeraldLab: '#059669',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .paper-dot-grid {
+      background-color: #FAF9F6;
+      background-image: radial-gradient(#D4D1C7 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+    }
+
+    @keyframes activePulseRing {
+      0% {
+        transform: scale(1);
+        opacity: 0.75;
+      }
+      100% {
+        transform: scale(1.38);
+        opacity: 0;
+      }
+    }
+    .sim-pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: activePulseRing 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    @keyframes edgeMarch {
+      0% { stroke-dashoffset: 24; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .active-edge-march {
+      stroke-dasharray: 6 6;
+      animation: edgeMarch 0.65s linear infinite;
+    }
+
+    .tactile-btn {
+      transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.1s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .tactile-btn:not(:disabled):active {
+      transform: scale(0.94) translateY(1px);
+      box-shadow: none !important;
+    }
+
+    @keyframes stateClickRipple {
+      0% {
+        r: 25;
+        opacity: 0.7;
+        stroke-width: 3;
+      }
+      100% {
+        r: 44;
+        opacity: 0;
+        stroke-width: 0.5;
+      }
+    }
+    .node-click-ripple {
+      pointer-events: none;
+      animation: stateClickRipple 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .tutorial-highlight-ring {
+      position: relative;
+      z-index: 45 !important;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.35), 0 0 0 9999px rgba(24, 24, 27, 0.32);
+      border-radius: 0.75rem;
+    }
+
+    @keyframes handsOnPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.85), 0 0 18px rgba(5, 150, 105, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(5, 150, 105, 0.35), 0 0 26px rgba(5, 150, 105, 0.25);
+      }
+    }
+    .handson-target-ring {
+      position: relative;
+      z-index: 38 !important;
+      border-radius: 0.65rem;
+      animation: handsOnPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes tutMarqueeSweep {
+      0%, 15% { width: 0; height: 0; opacity: 0.2; }
+      45%, 75% { width: 155px; height: 82px; opacity: 1; }
+      90%, 100% { width: 155px; height: 82px; opacity: 0; }
+    }
+    .tut-marquee-rect {
+      animation: tutMarqueeSweep 3.4s ease-in-out infinite;
+    }
+
+    @keyframes tutGroupNudge {
+      0%, 45% { transform: translate(0, 0); }
+      65%, 85% { transform: translate(22px, -10px); }
+      100% { transform: translate(0, 0); }
+    }
+    .tut-group-shift {
+      animation: tutGroupNudge 3.4s ease-in-out infinite;
+    }
+
+    @keyframes tutCursorGlide {
+      0% { transform: translate(35px, 22px); }
+      45% { transform: translate(190px, 104px); }
+      65%, 85% { transform: translate(212px, 94px); }
+      100% { transform: translate(35px, 22px); }
+    }
+    .tut-cursor-anim {
+      animation: tutCursorGlide 3.4s ease-in-out infinite;
+    }
+
+    @keyframes tutDashDraw {
+      0% { stroke-dashoffset: 90; }
+      60%, 100% { stroke-dashoffset: 0; }
+    }
+    .tut-edge-draw {
+      stroke-dasharray: 90;
+      animation: tutDashDraw 2.6s ease-out infinite;
+    }
+
+    @keyframes tutTapeHeadSlide {
+      0%, 20% { transform: translateX(0px); }
+      40%, 60% { transform: translateX(42px); }
+      80%, 100% { transform: translateX(84px); }
+    }
+    .tut-tape-head {
+      animation: tutTapeHeadSlide 3s ease-in-out infinite;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6D3C9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A8A29E;
+    }
+
+    svg text {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-paper text-ink font-sans antialiased selection:bg-cobalt/15 selection:text-cobalt overflow-x-hidden">
+  <div id="launch-screen" class="fixed inset-0 z-50 paper-dot-grid flex flex-col justify-between p-5 sm:p-8 overflow-y-auto transition-opacity duration-300">
+    <div class="max-w-5xl w-full mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-ink text-white flex items-center justify-center shadow-sm border border-ink">
+          <svg class="w-5 h-5" viewBox="0 0 28 28" fill="none">
+            <circle cx="8.5" cy="14" r="4.2" stroke="#FFFFFF" stroke-width="2.1"/>
+            <circle cx="19.5" cy="14" r="4.8" stroke="#059669" stroke-width="2.1"/>
+            <circle cx="19.5" cy="14" r="2.1" stroke="#FFFFFF" stroke-width="1.5"/>
+            <path d="M12.7 14H14.8" stroke="#D94E34" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M2.2 14H4.3" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="font-bold text-base tracking-tight text-ink">DFACE</span>
+        <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-white border border-hairline text-slate-600">v2.0 Lab</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="playUiClick(540); openTheoryModal(0)" class="tactile-btn px-3 py-1.5 rounded-lg bg-white border border-hairline hover:border-cobalt text-ink text-xs font-semibold">
+          DFA &amp; NFA/RFA Theory
+        </button>
+        <button onclick="playUiClick(560); openCreditsModal()" class="tactile-btn px-3 py-1.5 rounded-lg bg-white border border-hairline hover:border-ink text-ink text-xs font-semibold">
+          Team &amp; Credits
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-4xl w-full mx-auto my-auto py-8">
+      <div class="bg-white border border-hairline rounded-3xl p-6 sm:p-10 shadow-[0_12px_40px_rgba(24,24,27,0.06)] grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+        <div class="md:col-span-7 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper border border-hairline text-[11px] font-mono text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-cobalt"></span>
+            <span>Deterministic &amp; Nondeterministic Finite Automata Engine</span>
+          </div>
+
+          <div class="space-y-2">
+            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+              Welcome to <span class="text-cobalt">DFACE</span>
+            </h1>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Design, visualize, and formally verify <strong>Deterministic Finite Automata (DFA)</strong> and <strong>Nondeterministic Finite Automata (NFA)</strong> with interactive tape stepping, subset construction, and regex compilation.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <button onclick="playUiClick(640); enterWorkspace()" class="tactile-btn px-5 py-2.5 rounded-xl bg-cobalt hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2">
+              <span>Launch Simulator Workspace</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M5 12h14m-4-4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+
+            <button onclick="playUiClick(660); enterWorkspace(); startHandsOnLab('dfa')" class="tactile-btn px-4 py-2.5 rounded-xl bg-emeraldLab hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-1.5">
+              <span>✦ Build Your First DFA (Hands-On)</span>
+            </button>
+
+            <button onclick="playUiClick(580); openTheoryModal(0)" class="tactile-btn px-4 py-2.5 rounded-xl bg-paper border border-hairline hover:border-ink text-ink text-xs sm:text-sm font-semibold">
+              Learn DFA &amp; NFA
+            </button>
+
+            <button onclick="playUiClick(540); enterWorkspace(); openTutorialModal(0)" class="tactile-btn px-4 py-2.5 rounded-xl bg-white border border-hairline hover:bg-paper text-slate-700 text-xs sm:text-sm font-semibold">
+              App Walkthrough
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-5">
+          <div class="rounded-2xl border border-hairline paper-dot-grid p-5 flex flex-col items-center justify-center text-center space-y-3">
+            <svg viewBox="0 0 220 120" class="w-full max-w-[220px] h-28">
+              <line x1="14" y1="60" x2="44" y2="60" stroke="#2563EB" stroke-width="2.2" />
+              <polygon points="47,60 39,55.5 39,64.5" fill="#2563EB" />
+              <text x="29" y="51" text-anchor="middle" font-family="JetBrains Mono" font-size="9" font-weight="700" fill="#2563EB">q₀</text>
+
+              <circle cx="70" cy="60" r="21" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.2" />
+              <text x="70" y="64" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="#18181B">q0</text>
+
+              <line x1="91" y1="60" x2="132" y2="60" stroke="#D94E34" stroke-width="2.2" class="tut-edge-draw" />
+              <polygon points="135,60 127,55.5 127,64.5" fill="#D94E34" />
+              <rect x="103" y="40" width="20" height="15" rx="4" fill="#FFF1EE" stroke="#D94E34" />
+              <text x="113" y="50.5" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" font-weight="700" fill="#D94E34">0,1</text>
+
+              <circle cx="160" cy="60" r="21" fill="#FFFFFF" stroke="#059669" stroke-width="2.2" />
+              <circle cx="160" cy="60" r="16.5" fill="none" stroke="#059669" stroke-width="1.6" />
+              <text x="160" y="64" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="#18181B">q1</text>
+            </svg>
+            <div class="font-mono text-[11px] text-slate-600 bg-white/90 px-3 py-1 rounded-lg border border-hairline">
+              M = (Q, Σ, δ, q₀, F)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-hairline pt-3">
+      <span>Created by <strong class="text-ink font-semibold">Jessner Montero</strong>, <strong class="text-ink font-semibold">Lorraine Jade Trabasas</strong>, <strong class="text-ink font-semibold">Angelica Vega</strong> &amp; <strong class="text-ink font-semibold">Jorge Anthony Porquillo</strong></span>
+      <button onclick="playUiClick(520); openCreditsModal()" class="text-cobalt hover:underline font-medium">View Project Credits →</button>
+    </div>
+  </div>
+
+  <div id="app" class="min-h-screen flex flex-col lg:h-screen lg:overflow-hidden">
+    
+    <header class="bg-white border-b border-hairline px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 z-30 shadow-[0_1px_2px_rgba(24,24,27,0.03)]">
+      <div onclick="playUiClick(480); showLaunchScreen()" title="Return to DFACE Launch Page" class="cursor-pointer flex items-center gap-2.5 group">
+        <div class="w-8 h-8 rounded-lg bg-ink text-white flex items-center justify-center shadow-sm group-hover:bg-cobalt transition-colors">
+          <svg class="w-4.5 h-4.5" viewBox="0 0 28 28" fill="none">
+            <circle cx="8.5" cy="14" r="4.2" stroke="#FFFFFF" stroke-width="2.1"/>
+            <circle cx="19.5" cy="14" r="4.8" stroke="#34D399" stroke-width="2.1"/>
+            <circle cx="19.5" cy="14" r="2.1" stroke="#FFFFFF" stroke-width="1.5"/>
+            <path d="M12.7 14H14.8" stroke="#D94E34" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M2.2 14H4.3" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-sm tracking-tight text-ink">DFACE</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-paper border border-hairline text-slate-500">HOME</span>
+          </div>
+          <p class="text-[10px] font-mono text-slate-400 hidden sm:block">Automata &amp; Formal Languages</p>
+        </div>
+      </div>
+
+      <div id="header-mode-zone" class="flex items-center gap-2">
+        <div class="flex items-center bg-paper p-1 rounded-lg border border-hairline">
+          <button id="btn-mode-dfa" onclick="playUiClick(520); setAutomatonMode('DFA')" class="tactile-btn px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 bg-white text-ink shadow-sm border border-hairline">
+            <span class="w-2 h-2 rounded-full bg-cobalt"></span>
+            DFA
+          </button>
+          <button id="btn-mode-nfa" onclick="playUiClick(580); setAutomatonMode('NFA')" class="tactile-btn px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 text-slate-500 hover:text-ink">
+            <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+            NFA (ε)
+          </button>
+        </div>
+
+        <button id="btn-convert-dfa" onclick="playUiClick(640); convertNfaToDfa()" title="Powerset / Subset Construction: Convert current NFA (with ε-transitions) into an equivalent DFA" class="hidden tactile-btn px-2.5 py-1.5 rounded-lg bg-cobalt/10 border border-cobalt/30 hover:bg-cobalt hover:text-white text-cobalt text-xs font-semibold items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M5 12h14m-4-4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>NFA → DFA</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <select id="preset-select" onchange="playUiClick(480); loadSelectedPreset()" aria-label="Load Preset Automaton" class="bg-white border border-hairline text-ink text-xs font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-cobalt/30 focus:border-cobalt cursor-pointer">
+          <optgroup label="Deterministic Finite Automata (DFA)">
+            <option value="dfa_ends_01">DFA — Ends with "01"</option>
+            <option value="dfa_even_01">DFA — Even 0s &amp; Even 1s</option>
+            <option value="dfa_div_3">DFA — Divisible by 3 (Binary)</option>
+            <option value="dfa_contains_aba">DFA — Contains "aba"</option>
+          </optgroup>
+          <optgroup label="Nondeterministic Finite Automata (NFA)">
+            <option value="nfa_ends_abb">NFA — Ends with "abb"</option>
+            <option value="nfa_opt_prefix_101">NFA (ε) — Optional Prefix + "101"</option>
+            <option value="nfa_00_or_11">NFA — Contains "00" or "11"</option>
+            <option value="nfa_regex_abb">NFA — Regex (a|b)*abb</option>
+          </optgroup>
+        </select>
+
+        <div id="header-regex-zone" class="flex items-center bg-paper border border-hairline rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-cobalt/30 focus-within:border-cobalt">
+          <span class="pl-2 text-[11px] font-mono text-slate-400 select-none">R=</span>
+          <input id="regex-input" type="text" value="(a|b)*abb" placeholder="e.g. (a|b)*abb" class="bg-transparent px-1.5 py-1.5 text-xs font-mono text-ink placeholder-slate-400 w-24 sm:w-32 focus:outline-none" />
+        <button onclick="playUiClick(580); openTheoryModal(0)" title="Learn How to Build & Solve DFAs and NFAs" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-emeraldLab/15 border border-emeraldLab/35 hover:bg-emeraldLab hover:text-white text-emeraldLab text-xs font-semibold flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="hidden sm:inline">NFA Guide</span>
+        </button>
+        </div>
+
+        <div class="flex items-center bg-white border border-hairline rounded-lg overflow-hidden">
+          <button id="btn-undo" onclick="playUiClick(440); undoAction()" disabled title="Undo (Ctrl+Z)" class="tactile-btn px-2 py-1.5 text-slate-600 hover:bg-paper disabled:opacity-35 border-r border-hairline">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          </button>
+          <button id="btn-redo" onclick="playUiClick(480); redoAction()" disabled title="Redo (Ctrl+Y)" class="tactile-btn px-2 py-1.5 text-slate-600 hover:bg-paper disabled:opacity-35">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+          </button>
+        </div>
+
+        <div class="relative">
+          <button onclick="playUiClick(500); toggleExportMenu()" title="Export or Import Automaton" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-white border border-hairline hover:bg-paper text-ink text-xs font-medium flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="hidden xl:inline">Export</span>
+          </button>
+          <div id="export-menu" class="hidden absolute right-0 mt-1.5 w-44 bg-white border border-hairline rounded-xl shadow-xl py-1.5 z-50 text-xs">
+            <button onclick="exportDiagramSVG(); toggleExportMenu()" class="w-full text-left px-3.5 py-1.5 hover:bg-paper text-ink font-medium flex items-center justify-between">
+              <span>Download SVG</span><span class="font-mono text-[10px] text-slate-400">.svg</span>
+            </button>
+            <button onclick="exportDiagramPNG(); toggleExportMenu()" class="w-full text-left px-3.5 py-1.5 hover:bg-paper text-ink font-medium flex items-center justify-between">
+              <span>Download PNG</span><span class="font-mono text-[10px] text-slate-400">.png</span>
+            </button>
+            <button onclick="exportAutomatonJSON(); toggleExportMenu()" class="w-full text-left px-3.5 py-1.5 hover:bg-paper text-ink font-medium flex items-center justify-between">
+              <span>Export JSON</span><span class="font-mono text-[10px] text-slate-400">.json</span>
+            </button>
+            <div class="h-px bg-hairline my-1"></div>
+            <button onclick="triggerImportJSON(); toggleExportMenu()" class="w-full text-left px-3.5 py-1.5 hover:bg-paper text-cobalt font-medium flex items-center justify-between">
+              <span>Import JSON...</span><span class="font-mono text-[10px] text-cobalt">↑</span>
+            </button>
+          </div>
+          <input id="json-import-file" type="file" accept=".json" onchange="handleImportJSONFile(event)" class="hidden" />
+        </div>
+
+        <button id="btn-sound-toggle" onclick="toggleSoundFeedback()" title="Toggle Tactile Audio Feedback" class="tactile-btn p-1.5 rounded-lg bg-white border border-hairline hover:bg-paper text-ink">
+          <svg id="icon-sound-on" class="w-4 h-4 text-cobalt" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="icon-sound-off" class="w-4 h-4 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+
+        <button onclick="playUiClick(520); openCreditsModal()" title="View DFACE Authors & Credits" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-white border border-hairline hover:border-ink text-slate-700 text-xs font-semibold hidden md:inline-flex items-center gap-1">
+          <span>Credits</span>
+        </button>
+
+        <button onclick="playUiClick(580); openTheoryModal(0)" title="Learn How to Build & Solve DFAs and NFAs/RFAs" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-emeraldLab/15 border border-emeraldLab/35 hover:bg-emeraldLab hover:text-white text-emeraldLab text-xs font-semibold flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="hidden sm:inline">DFA/RFA Guide</span>
+        </button>
+
+        <button onclick="playUiClick(650); startHandsOnLab('dfa')" title="Step-by-Step Hands-On Builder: Create Your First DFA or NFA" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-emeraldLab hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1">
+          <span>✦ Hands-On Lab</span>
+        </button>
+
+        <button onclick="playUiClick(600); openTutorialModal(0)" title="Interactive App Controls Walkthrough" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-cobalt hover:bg-blue-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1">
+          <span class="w-4 h-4 rounded-full bg-white/20 text-white font-mono text-[10px] flex items-center justify-center font-bold">?</span>
+          <span>App Tour</span>
+        </button>
+
+        <button onclick="playUiClick(380); clearCanvas()" title="Clear Canvas" class="tactile-btn px-2.5 py-1.5 rounded-lg bg-white border border-hairline hover:border-terracotta hover:text-terracotta text-slate-600 text-xs font-medium">
+          Clear
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      
+      <main id="canvas-main-zone" class="flex-1 flex flex-col relative min-h-[470px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-hairline">
+        
+        <div class="bg-white/95 backdrop-blur-sm border-b border-hairline px-4 py-1.5 flex items-center justify-between gap-2 text-xs z-10">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="validation-dot" class="w-2 h-2 rounded-full bg-emeraldLab shrink-0"></span>
+            <span id="validation-text" class="text-slate-700 font-medium truncate">Valid Complete DFA over Σ = {0, 1}.</span>
+          </div>
+          <span id="tool-hint" class="text-[11px] font-mono text-slate-400 hidden md:inline shrink-0">
+            Scroll / Space+Drag: Pan board • Drag empty space: Multi-select • Double-click: Add/Accept
+          </span>
+        </div>
+
+        <div id="canvas-wrapper" class="flex-1 relative paper-dot-grid overflow-hidden">
+          
+          <div id="left-tool-dock" class="absolute left-3.5 top-3.5 z-20 flex flex-col gap-1.5 bg-white border border-hairline rounded-xl p-1.5 shadow-[0_4px_16px_rgba(24,24,27,0.06)]">
+            <button id="tool-select" onclick="playUiClick(520); setTool('select')" title="Select, Marquee Box & Group Move (Shortcut: V)" class="dock-btn tactile-btn group relative w-9 h-9 rounded-lg flex items-center justify-center bg-cobalt text-white shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4l7.07 16.97 2.51-7.39 7.39-2.51L4 4z"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono opacity-80">V</span>
+            </button>
+
+            <button id="tool-pan" onclick="playUiClick(535); setTool('pan')" title="Pan / Scroll Board — Drag anywhere or Hold Space / Scroll Wheel (Shortcut: H)" class="dock-btn tactile-btn group relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 hover:bg-paper hover:text-ink">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-400">H</span>
+            </button>
+
+            <button id="tool-add-state" onclick="playUiClick(560); setTool('add-state')" title="Add State (Shortcut: S)" class="dock-btn tactile-btn group relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 hover:bg-paper hover:text-ink">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-400">S</span>
+            </button>
+
+            <button id="tool-add-transition" onclick="playUiClick(600); setTool('add-transition')" title="Add Transition — Drag or Click Source → Target (Shortcut: T)" class="dock-btn tactile-btn group relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 hover:bg-paper hover:text-ink">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 17L19 7m0 0h-6m6 0v6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-400">T</span>
+            </button>
+
+            <div class="h-px bg-hairline my-0.5"></div>
+
+            <button id="btn-toggle-accept" onclick="playUiClick(580); toggleSelectedAccept()" disabled title="Toggle Accept State — Double Circle (Shortcut: A)" class="tactile-btn relative w-9 h-9 rounded-lg flex items-center justify-center text-emeraldLab disabled:opacity-35 hover:enabled:bg-emeraldLab/10">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono">A</span>
+            </button>
+
+            <button id="btn-set-start" onclick="playUiClick(540); toggleSelectedStart()" disabled title="Set Initial Start State (Shortcut: I)" class="tactile-btn relative w-9 h-9 rounded-lg flex items-center justify-center text-cobalt disabled:opacity-35 hover:enabled:bg-cobalt/10">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12h9m0 0l-3-3m3 3l-3 3"/><circle cx="16.5" cy="12" r="4.5"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono">I</span>
+            </button>
+
+            <button id="btn-edit-selected" onclick="playUiClick(500); editSelectedItem()" disabled title="Edit Label / Transition Symbols (Shortcut: E)" class="tactile-btn relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-700 disabled:opacity-35 hover:enabled:bg-paper">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-400">E</span>
+            </button>
+
+            <button id="btn-delete-selected" onclick="playUiClick(360); deleteSelectedItem()" disabled title="Delete Selected Elements (Shortcut: X or Del)" class="tactile-btn relative w-9 h-9 rounded-lg flex items-center justify-center text-terracotta disabled:opacity-35 hover:enabled:bg-terracotta/10">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/></svg>
+              <span class="absolute bottom-0.5 right-1 text-[8px] font-mono">X</span>
+            </button>
+
+            <div class="h-px bg-hairline my-0.5"></div>
+
+            <button onclick="playUiClick(540); zoomCanvas(0.12)" title="Zoom In (+)" class="tactile-btn w-9 h-8 rounded-lg flex items-center justify-center text-slate-600 hover:bg-paper hover:text-ink">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            </button>
+            <button onclick="playUiClick(480); zoomCanvas(-0.12)" title="Zoom Out (-)" class="tactile-btn w-9 h-8 rounded-lg flex items-center justify-center text-slate-600 hover:bg-paper hover:text-ink">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            </button>
+            <button onclick="playUiClick(520); resetZoomAndLayout()" title="Reset Zoom & Auto-Arrange States" class="tactile-btn w-9 h-8 rounded-lg flex items-center justify-center text-[10px] font-mono font-bold text-slate-600 hover:bg-paper hover:text-ink">
+              100%
+            </button>
+          </div>
+
+          <div id="multi-select-bar" class="hidden absolute top-3.5 left-1/2 -translate-x-1/2 z-20 bg-white border border-cobalt/40 rounded-xl px-3 py-1.5 shadow-[0_6px_20px_rgba(37,99,235,0.14)] flex flex-wrap items-center gap-2 text-xs">
+            <span id="multi-select-count" class="font-mono font-bold text-cobalt px-1.5">2 states selected</span>
+            <div class="h-4 w-px bg-hairline"></div>
+            <button onclick="playUiClick(540); alignSelectedStates('horizontal')" title="Align Selected States Horizontally" class="tactile-btn px-2 py-1 rounded-md bg-paper hover:bg-cobalt/10 text-ink hover:text-cobalt font-medium">
+              Align H
+            </button>
+            <button onclick="playUiClick(540); alignSelectedStates('vertical')" title="Align Selected States Vertically" class="tactile-btn px-2 py-1 rounded-md bg-paper hover:bg-cobalt/10 text-ink hover:text-cobalt font-medium">
+              Align V
+            </button>
+            <button onclick="playUiClick(580); toggleSelectedAccept()" title="Toggle Accept on Selected States" class="tactile-btn px-2 py-1 rounded-md bg-emeraldLab/10 hover:bg-emeraldLab/20 text-emeraldLab font-semibold">
+              Toggle Accept
+            </button>
+            <button onclick="playUiClick(360); deleteSelectedItem()" title="Delete All Selected States" class="tactile-btn px-2 py-1 rounded-md bg-terracotta/10 hover:bg-terracotta/20 text-terracotta font-semibold">
+              Delete
+            </button>
+          </div>
+
+          <svg id="automaton-svg" class="w-full h-full block touch-none">
+            <defs>
+              <filter id="state-shadow" x="-25%" y="-25%" width="150%" height="150%">
+                <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#18181B" flood-opacity="0.08" />
+              </filter>
+
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#18181B" />
+              </marker>
+
+              <marker id="arrow-selected" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563EB" />
+              </marker>
+
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#D94E34" />
+              </marker>
+
+              <marker id="arrow-start" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563EB" />
+              </marker>
+            </defs>
+
+            <g id="viewport-group" transform="translate(0, 0) scale(1)">
+              <g id="edges-layer"></g>
+
+              <line id="temp-transition-line" x1="0" y1="0" x2="0" y2="0" stroke="#2563EB" stroke-width="2" stroke-dasharray="4,4" marker-end="url(#arrow-selected)" class="hidden pointer-events-none" />
+
+              <g id="nodes-layer"></g>
+
+              <g id="effects-layer"></g>
+
+              <rect id="marquee-box" x="0" y="0" width="0" height="0" rx="4" fill="rgba(37, 99, 235, 0.08)" stroke="#2563EB" stroke-width="1.5" stroke-dasharray="5,3" class="hidden pointer-events-none" />
+            </g>
+          </svg>
+
+          <div class="absolute bottom-3 left-3 bg-white/95 backdrop-blur-sm border border-hairline rounded-lg px-3 py-1.5 text-[11px] text-slate-600 flex flex-wrap items-center gap-3.5 shadow-sm pointer-events-none">
+            <span class="flex items-center gap-1.5 font-mono text-[10px]">
+              <span class="w-3 h-0.5 bg-cobalt inline-block"></span> start
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full border border-emeraldLab inline-flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full border border-emeraldLab"></span></span> Accept (F)
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-terracotta inline-block"></span> Active State
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-terracotta inline-block"></span> Traversed δ
+            </span>
+          </div>
+
+          <div id="toast-box" class="hidden absolute bottom-3 right-3 bg-ink text-white text-xs font-medium px-3.5 py-2 rounded-lg shadow-lg z-30 flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-cobalt"></span>
+            <span id="toast-text">Action completed</span>
+          </div>
+
+          <div id="handson-coach-panel" class="hidden absolute bottom-12 right-3.5 z-30 w-[330px] sm:w-[375px] bg-white/95 backdrop-blur-md border-2 border-emeraldLab rounded-2xl shadow-[0_12px_36px_rgba(5,150,105,0.22)] p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-emeraldLab text-white font-mono text-[10px] font-bold">HANDS-ON LAB</span>
+                <div class="flex items-center bg-paper p-0.5 rounded-lg border border-hairline text-[11px] font-semibold">
+                  <button id="ho-track-dfa" onclick="playUiClick(540); startHandsOnLab('dfa')" class="tactile-btn px-2 py-0.5 rounded-md bg-white text-ink shadow-2xs">1st DFA</button>
+                  <button id="ho-track-nfa" onclick="playUiClick(580); startHandsOnLab('nfa')" class="tactile-btn px-2 py-0.5 rounded-md text-slate-500 hover:text-ink">1st NFA</button>
+                </div>
+              </div>
+              <button onclick="playUiClick(420); closeHandsOnLab()" title="Exit Hands-On Lab" class="tactile-btn text-slate-400 hover:text-ink text-base leading-none px-1.5">&times;</button>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span id="ho-step-label" class="font-bold text-emeraldLab">Step 1 of 6</span>
+                <span id="ho-goal-badge" class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 font-semibold text-[10px]">In Progress...</span>
+              </div>
+              <div class="w-full h-1.5 bg-paper rounded-full overflow-hidden border border-hairline">
+                <div id="ho-progress-bar" class="h-full bg-emeraldLab transition-all duration-300" style="width: 16%"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 id="ho-title" class="text-sm font-bold text-ink">Place Your States (q0 &amp; q1)</h4>
+              <p id="ho-instruction" class="text-xs text-slate-700 leading-relaxed">
+                Click the highlighted <strong>+ Add State (S)</strong> button on the left dock, then click twice on the canvas to create <strong>q0</strong> and <strong>q1</strong>.
+              </p>
+              <div id="ho-hint-box" class="p-2 rounded-lg bg-paper border border-hairline font-mono text-[11px] text-slate-600">
+                Target: 2 states on canvas (currently 0)
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-hairline">
+              <button id="ho-prev-btn" onclick="playUiClick(460); prevHandsOnStep()" class="tactile-btn px-2.5 py-1 rounded-lg bg-paper border border-hairline text-slate-700 hover:bg-slate-100 text-xs font-semibold disabled:opacity-40">
+                ← Back
+              </button>
+              <button id="ho-auto-btn" onclick="playUiClick(620); autoCompleteCurrentHandsOnStep()" class="tactile-btn px-2.5 py-1 rounded-lg bg-cobalt/10 border border-cobalt/30 text-cobalt hover:bg-cobalt hover:text-white text-[11px] font-semibold">
+                Do Step For Me
+              </button>
+              <button id="ho-next-btn" onclick="playUiClick(580); nextHandsOnStep()" class="tactile-btn px-3 py-1 rounded-lg bg-emeraldLab hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                Next →
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <aside id="right-simulator-drawer" class="w-full lg:w-[430px] xl:w-[460px] bg-white flex flex-col overflow-y-auto">
+        
+        <section class="p-4 border-b border-hairline space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-paper border border-hairline text-slate-500">01</span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-ink">Step-by-Step String Simulator</h2>
+            </div>
+            <span id="sim-status-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono bg-paper border border-hairline text-slate-600">
+              READY
+            </span>
+          </div>
+
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <input id="sim-input" type="text" value="101" placeholder="Input string w (empty = ε)" oninput="resetSimulation()" class="w-full bg-paper border border-hairline rounded-lg pl-3 pr-9 py-1.5 text-sm font-mono text-ink focus:outline-none focus:ring-2 focus:ring-cobalt/30 focus:border-cobalt" />
+              <button onclick="playUiClick(500); document.getElementById('sim-input').value=''; resetSimulation();" title="Test Empty String (ε)" class="tactile-btn absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-mono px-1.5 py-0.5 rounded bg-white border border-hairline text-slate-500 hover:text-cobalt hover:border-cobalt">
+                ε
+              </button>
+            </div>
+            <button onclick="playUiClick(620); runInstantTest()" class="tactile-btn px-3 py-1.5 rounded-lg bg-ink hover:bg-slate-800 text-white text-xs font-semibold">
+              Evaluate
+            </button>
+          </div>
+
+          <div class="bg-paper border border-hairline rounded-xl p-2.5">
+            <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+              <span class="font-medium">Input Tape <span class="font-mono text-slate-400">(click cell to scrub)</span></span>
+              <span id="tape-step-counter" class="font-mono text-ink font-semibold">Step 0 / 3</span>
+            </div>
+            <div id="input-tape" class="flex items-end gap-1.5 overflow-x-auto pt-3 pb-1 min-h-[52px]">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1">
+              <button onclick="playUiClick(440); resetSimulation()" title="Reset to Initial State (q0)" class="tactile-btn p-1.5 rounded-lg bg-white border border-hairline hover:bg-paper text-slate-700">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+              <button onclick="playUiClick(480); stepBackward()" title="Step Back" class="tactile-btn p-1.5 rounded-lg bg-white border border-hairline hover:bg-paper text-slate-700">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              </button>
+              <button id="btn-play-pause" onclick="playUiClick(580); togglePlayPause()" class="tactile-btn px-3.5 py-1.5 rounded-lg bg-terracotta hover:bg-[#c24129] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                <span id="play-pause-label">Play</span>
+              </button>
+              <button onclick="playUiClick(540); stepForward()" title="Step Forward" class="tactile-btn p-1.5 rounded-lg bg-white border border-hairline hover:bg-paper text-slate-700">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-[11px] text-slate-500">
+              <span>Speed</span>
+              <input id="sim-speed-slider" type="range" min="1" max="5" value="3" oninput="updatePlaybackSpeed()" class="w-16 accent-cobalt cursor-pointer" />
+              <span id="sim-speed-label" class="font-mono text-ink w-7">1.0x</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs bg-paper border border-hairline rounded-lg px-3 py-2">
+            <span class="text-slate-600 font-medium" id="active-state-label">Active State:</span>
+            <span id="active-states-display" class="font-mono font-bold text-terracotta">{q0}</span>
+          </div>
+        </section>
+
+        <div class="flex border-b border-hairline px-4 pt-2 gap-5 bg-paper/60">
+          <button id="tab-btn-formal" onclick="playUiClick(500); switchRightTab('formal')" class="tactile-btn pb-2 text-xs font-bold border-b-2 border-cobalt text-cobalt">
+            02. Formal Tuple &amp; Table (δ)
+          </button>
+          <button id="tab-btn-trace" onclick="playUiClick(500); switchRightTab('trace')" class="tactile-btn pb-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-ink">
+            Trace Log
+          </button>
+          <button id="tab-btn-batch" onclick="playUiClick(500); switchRightTab('batch')" class="tactile-btn pb-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-ink">
+            03. Batch Test Suite
+          </button>
+        </div>
+
+        <section id="tab-panel-formal" class="p-4 flex-1 overflow-auto space-y-3.5">
+          <div class="bg-paper border border-hairline rounded-xl p-3 space-y-1.5 font-mono text-[11px]">
+            <div class="flex items-center justify-between border-b border-hairline pb-1.5 mb-1">
+              <span class="font-sans font-bold text-xs text-ink">Formal Definition: M = (Q, Σ, δ, q₀, F)</span>
+              <span id="formal-type-tag" class="px-1.5 py-0.5 rounded bg-cobalt/10 text-cobalt font-semibold text-[10px]">DFA</span>
+            </div>
+            <div class="text-slate-700 leading-relaxed">
+              <div><span class="text-slate-400">Q  =</span> <span id="tuple-q" class="text-ink font-semibold">{q0, q1, q2}</span></div>
+              <div><span class="text-slate-400">Σ  =</span> <span id="tuple-sigma" class="text-ink font-semibold">{0, 1}</span></div>
+              <div><span class="text-slate-400">q₀ =</span> <span id="tuple-q0" class="text-cobalt font-semibold">q0</span></div>
+              <div><span class="text-slate-400">F  =</span> <span id="tuple-f" class="text-emeraldLab font-semibold">{q2}</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-semibold text-slate-600">Transition Function Matrix <span class="font-mono">δ</span></span>
+              <span class="text-[10px] text-slate-400">Click cell to edit transition</span>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-hairline">
+              <table class="w-full text-left border-collapse text-xs font-mono">
+                <thead id="transition-table-head" class="bg-paper text-slate-600 border-b border-hairline"></thead>
+                <tbody id="transition-table-body" class="divide-y divide-hairline bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-panel-trace" class="hidden p-4 flex-1 overflow-auto space-y-2">
+          <div class="text-[11px] text-slate-500 mb-1">Click any step below to scrub the diagram state:</div>
+          <div id="trace-log-container" class="space-y-1.5 text-xs font-mono"></div>
+        </section>
+
+        <section id="tab-panel-batch" class="hidden p-4 flex-1 overflow-auto space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-ink">Multi-String Verification Suite</span>
+            <span class="text-[11px] font-mono text-slate-400">1 string / line</span>
+          </div>
+          <textarea id="batch-input" rows="5" class="w-full bg-paper border border-hairline rounded-xl p-2.5 text-xs font-mono text-ink focus:outline-none focus:ring-2 focus:ring-cobalt/30 focus:border-cobalt" placeholder="01&#10;101&#10;001&#10;10&#10;ε">01
+101
+001
+10
+00
+ε</textarea>
+          <button onclick="playUiClick(600); runBatchTests()" class="tactile-btn w-full py-2 rounded-lg bg-cobalt hover:bg-blue-700 text-white text-xs font-semibold shadow-sm">
+            Run Batch Test Suite
+          </button>
+          <div id="batch-results" class="space-y-1.5 text-xs font-mono"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div id="editor-modal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-hairline rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+        <h3 id="modal-title" class="text-sm font-bold text-ink">Edit Transition Symbols</h3>
+        <button onclick="playUiClick(420); closeModal()" class="tactile-btn text-slate-400 hover:text-ink text-lg leading-none px-1.5">&times;</button>
+      </div>
+      <p id="modal-desc" class="text-xs text-slate-600">
+        Enter comma-separated input symbols (e.g., <code class="font-mono text-cobalt">a, b</code>).
+      </p>
+      <div class="space-y-2.5">
+        <input id="modal-input" type="text" class="w-full bg-paper border border-hairline rounded-lg px-3.5 py-2 text-sm font-mono text-ink focus:outline-none focus:ring-2 focus:ring-cobalt/30 focus:border-cobalt" />
+        <div id="modal-symbol-chips" class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span class="text-[11px] text-slate-500">Quick insert symbol:</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="playUiClick(560); insertSymbolChipInModal('0')" class="tactile-btn px-2.5 py-1 rounded-md bg-paper border border-hairline text-ink hover:border-cobalt hover:text-cobalt text-xs font-mono font-semibold">0</button>
+            <button type="button" onclick="playUiClick(580); insertSymbolChipInModal('1')" class="tactile-btn px-2.5 py-1 rounded-md bg-paper border border-hairline text-ink hover:border-cobalt hover:text-cobalt text-xs font-mono font-semibold">1</button>
+            <button type="button" onclick="playUiClick(600); insertSymbolChipInModal('a')" class="tactile-btn px-2.5 py-1 rounded-md bg-paper border border-hairline text-ink hover:border-cobalt hover:text-cobalt text-xs font-mono font-semibold">a</button>
+            <button type="button" onclick="playUiClick(620); insertSymbolChipInModal('b')" class="tactile-btn px-2.5 py-1 rounded-md bg-paper border border-hairline text-ink hover:border-cobalt hover:text-cobalt text-xs font-mono font-semibold">b</button>
+            <button type="button" onclick="playUiClick(660); insertSymbolChipInModal('ε')" class="tactile-btn px-2.5 py-1 rounded-md bg-terracotta/10 border border-terracotta/30 text-terracotta hover:bg-terracotta/20 text-xs font-mono font-semibold">+ ε</button>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
+        <button onclick="playUiClick(420); closeModal()" class="tactile-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-paper border border-hairline text-slate-700 hover:bg-slate-100">
+          Cancel
+        </button>
+        <button onclick="playUiClick(620); confirmModal()" class="tactile-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-cobalt hover:bg-blue-700 text-white shadow-sm">
+          Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tutorial-modal" class="hidden fixed inset-0 z-50 bg-ink/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-hairline rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 bg-paper border-b border-hairline flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-cobalt text-white font-mono text-[10px] font-bold">APP TOUR</span>
+          <h3 class="text-sm font-bold text-ink">DFACE Interactive Controls Walkthrough</h3>
+        </div>
+        <button onclick="playUiClick(420); closeTutorialModal()" class="tactile-btn text-slate-400 hover:text-ink text-lg leading-none px-1.5">&times;</button>
+      </div>
+
+      <div class="px-5 pt-3 flex items-center gap-2 border-b border-hairline pb-3 bg-white">
+        <button onclick="playUiClick(520); renderTutorialStep(0)" id="tut-pill-0" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">1. Canvas &amp; Multi-Select</button>
+        <button onclick="playUiClick(520); renderTutorialStep(1)" id="tut-pill-1" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">2. States &amp; ε-Edges</button>
+        <button onclick="playUiClick(520); renderTutorialStep(2)" id="tut-pill-2" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">3. DFA, NFA &amp; Regex</button>
+        <button onclick="playUiClick(520); renderTutorialStep(3)" id="tut-pill-3" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">4. Tape &amp; Shortcuts</button>
+      </div>
+
+      <div id="tutorial-body" class="p-5 overflow-y-auto space-y-4 text-xs text-slate-700 leading-relaxed">
+      </div>
+
+      <div class="px-5 py-3 bg-paper border-t border-hairline flex items-center justify-between gap-2">
+        <button id="tut-prev-btn" onclick="playUiClick(460); renderTutorialStep(currentTutorialStep - 1)" class="tactile-btn px-3.5 py-1.5 rounded-lg bg-white border border-hairline text-slate-700 hover:bg-slate-50 text-xs font-semibold disabled:opacity-40">
+          ← Previous
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="playUiClick(660); closeTutorialModal(); startHandsOnLab('dfa');" class="tactile-btn px-3 py-1.5 rounded-lg bg-emeraldLab text-white hover:bg-emerald-700 text-xs font-bold shadow-xs">
+            ✦ Hands-On DFA/NFA Lab
+          </button>
+          <button id="tut-try-btn" onclick="playUiClick(640); runTutorialLiveDemo()" class="tactile-btn px-3 py-1.5 rounded-lg bg-emeraldLab/15 border border-emeraldLab/35 text-emeraldLab hover:bg-emeraldLab hover:text-white text-xs font-bold">
+            Preview on Canvas
+          </button>
+        </div>
+        <button id="tut-next-btn" onclick="playUiClick(560); nextTutorialStep()" class="tactile-btn px-4 py-1.5 rounded-lg bg-cobalt hover:bg-blue-700 text-white text-xs font-semibold shadow-sm">
+          Next Step →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="theory-modal" class="hidden fixed inset-0 z-50 bg-ink/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-hairline rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 bg-paper border-b border-hairline flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-emeraldLab text-white font-mono text-[10px] font-bold">THEORY LAB</span>
+          <h3 class="text-sm font-bold text-ink">How to Design &amp; Trace DFAs and NFAs</h3>
+        </div>
+        <button onclick="playUiClick(420); closeTheoryModal()" class="tactile-btn text-slate-400 hover:text-ink text-lg leading-none px-1.5">&times;</button>
+      </div>
+
+      <div class="px-5 pt-3 flex items-center gap-2 border-b border-hairline pb-3 bg-white">
+        <button onclick="playUiClick(520); renderTheoryStep(0)" id="theory-pill-0" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">1. 5-Tuple &amp; DFA Rules</button>
+        <button onclick="playUiClick(520); renderTheoryStep(1)" id="theory-pill-1" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">2. How to Build a DFA</button>
+        <button onclick="playUiClick(520); renderTheoryStep(2)" id="theory-pill-2" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">3. How to Build an NFA</button>
+        <button onclick="playUiClick(520); renderTheoryStep(3)" id="theory-pill-3" class="tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border text-center">4. ε-Closure &amp; Conversion</button>
+      </div>
+
+      <div id="theory-body" class="p-5 overflow-y-auto space-y-4 text-xs text-slate-700 leading-relaxed">
+      </div>
+
+      <div class="px-5 py-3 bg-paper border-t border-hairline flex items-center justify-between gap-2">
+        <button id="theory-prev-btn" onclick="playUiClick(460); renderTheoryStep(currentTheoryStep - 1)" class="tactile-btn px-3.5 py-1.5 rounded-lg bg-white border border-hairline text-slate-700 hover:bg-slate-50 text-xs font-semibold disabled:opacity-40">
+          ← Previous Topic
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="playUiClick(660); closeTheoryModal(); enterWorkspace(); startHandsOnLab(currentTheoryStep >= 2 ? 'nfa' : 'dfa');" class="tactile-btn px-3 py-1.5 rounded-lg bg-emeraldLab text-white hover:bg-emerald-700 text-xs font-bold shadow-xs">
+            ✦ Build It Hands-On
+          </button>
+          <button id="theory-load-btn" onclick="playUiClick(640); loadTheoryExampleOnCanvas()" class="tactile-btn px-3 py-1.5 rounded-lg bg-cobalt/15 border border-cobalt/35 text-cobalt hover:bg-cobalt hover:text-white text-xs font-bold">
+            Load Preset
+          </button>
+        </div>
+        <button id="theory-next-btn" onclick="playUiClick(560); nextTheoryStep()" class="tactile-btn px-4 py-1.5 rounded-lg bg-emeraldLab hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm">
+          Next Topic →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="credits-modal" class="hidden fixed inset-0 z-50 bg-ink/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-hairline rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-paper border-b border-hairline flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-ink text-white font-mono text-[10px] font-bold">CREDITS</span>
+          <h3 class="text-sm font-bold text-ink">DFACE Development Team</h3>
+        </div>
+        <button onclick="playUiClick(420); closeCreditsModal()" class="tactile-btn text-slate-400 hover:text-ink text-lg leading-none px-1.5">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <p class="leading-relaxed text-slate-600">
+          <strong>DFACE</strong> (Deterministic &amp; Nondeterministic Finite Automata Laboratory) was designed and developed by:
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-xl bg-paper border border-hairline flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-cobalt/15 text-cobalt font-mono font-bold text-xs flex items-center justify-center shrink-0">JM</span>
+            <div>
+              <div class="font-bold text-ink">Jessner Montero</div>
+              <div class="text-[10px] font-mono text-slate-500">Co-Creator &amp; Developer</div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-paper border border-hairline flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-emeraldLab/15 text-emeraldLab font-mono font-bold text-xs flex items-center justify-center shrink-0">LT</span>
+            <div>
+              <div class="font-bold text-ink">Lorraine Jade Trabasas</div>
+              <div class="text-[10px] font-mono text-slate-500">Co-Creator &amp; Developer</div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-paper border border-hairline flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-terracotta/15 text-terracotta font-mono font-bold text-xs flex items-center justify-center shrink-0">AV</span>
+            <div>
+              <div class="font-bold text-ink">Angelica Vega</div>
+              <div class="text-[10px] font-mono text-slate-500">Co-Creator &amp; Developer</div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-paper border border-hairline flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-ink/10 text-ink font-mono font-bold text-xs flex items-center justify-center shrink-0">JP</span>
+            <div>
+              <div class="font-bold text-ink">Jorge Anthony Porquillo</div>
+              <div class="text-[10px] font-mono text-slate-500">Co-Creator &amp; Developer</div>
+            </div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-paper border border-hairline font-mono text-[11px] text-slate-500 text-center">
+          Automata Theory and Formal Languages (AL102) Final Project • DFA &amp; NFA Engine
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-paper border-t border-hairline flex justify-end">
+        <button onclick="playUiClick(540); closeCreditsModal()" class="tactile-btn px-4 py-1.5 rounded-lg bg-cobalt hover:bg-blue-700 text-white text-xs font-semibold">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EPSILON = 'ε';
+    const NODE_RADIUS = 23;
+
+    let audioCtx = null;
+    let toastTimeout = null;
+
+    function playUiClick(freq = 540, duration = 0.04, type = 'triangle') {
+      if (typeof appState !== 'undefined' && !appState.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(120, freq * 0.72), audioCtx.currentTime + duration);
+
+        gain.gain.setValueAtTime(0.055, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+      }
+    }
+
+    const appState = {
+      mode: 'DFA',
+      tool: 'select',
+      states: [],
+      transitions: [],
+      selectedStateIds: new Set(),
+      selectedTransitionId: null,
+      transitionSourceId: null,
+      panX: 0,
+      panY: 0,
+      zoom: 1,
+      soundEnabled: true,
+    };
+
+    const pointerState = {
+      isPanning: false,
+      panStartClient: null,
+      panStartOffset: { x: 0, y: 0 },
+      isDraggingNode: false,
+      hasMovedNode: false,
+      dragStartSvg: null,
+      initialNodePositions: new Map(),
+      isDrawingEdge: false,
+      edgeStartStateId: null,
+      isMarquee: false,
+      marqueeStart: null,
+      marqueeBaseSelection: new Set(),
+      spacePressed: false,
+    };
+
+    const simState = {
+      input: '',
+      history: [],
+      currentStep: 0,
+      isSimulating: false,
+      timer: null,
+      speedMs: 600,
+    };
+
+    const undoStack = [];
+    const redoStack = [];
+    let modalCallback = null;
+
+    const PRESETS = {
+      dfa_ends_01: {
+        mode: 'DFA',
+        sampleInput: '101',
+        states: [
+          { id: 's0', label: 'q0', x: 160, y: 225, isStart: true, isAccept: false },
+          { id: 's1', label: 'q1', x: 360, y: 225, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 560, y: 225, isStart: false, isAccept: true },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's0', symbols: ['1'] },
+          { id: 't2', from: 's0', to: 's1', symbols: ['0'] },
+          { id: 't3', from: 's1', to: 's1', symbols: ['0'] },
+          { id: 't4', from: 's1', to: 's2', symbols: ['1'] },
+          { id: 't5', from: 's2', to: 's1', symbols: ['0'] },
+          { id: 't6', from: 's2', to: 's0', symbols: ['1'] },
+        ],
+      },
+      dfa_even_01: {
+        mode: 'DFA',
+        sampleInput: '0110',
+        states: [
+          { id: 's0', label: 'q0', x: 200, y: 145, isStart: true, isAccept: true },
+          { id: 's1', label: 'q1', x: 460, y: 145, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 200, y: 315, isStart: false, isAccept: false },
+          { id: 's3', label: 'q3', x: 460, y: 315, isStart: false, isAccept: false },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's1', symbols: ['0'] },
+          { id: 't2', from: 's1', to: 's0', symbols: ['0'] },
+          { id: 't3', from: 's0', to: 's2', symbols: ['1'] },
+          { id: 't4', from: 's2', to: 's0', symbols: ['1'] },
+          { id: 't5', from: 's1', to: 's3', symbols: ['1'] },
+          { id: 't6', from: 's3', to: 's1', symbols: ['1'] },
+          { id: 't7', from: 's2', to: 's3', symbols: ['0'] },
+          { id: 't8', from: 's3', to: 's2', symbols: ['0'] },
+        ],
+      },
+      dfa_div_3: {
+        mode: 'DFA',
+        sampleInput: '110',
+        states: [
+          { id: 's0', label: 'q0', x: 160, y: 225, isStart: true, isAccept: true },
+          { id: 's1', label: 'q1', x: 360, y: 225, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 560, y: 225, isStart: false, isAccept: false },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's0', symbols: ['0'] },
+          { id: 't2', from: 's0', to: 's1', symbols: ['1'] },
+          { id: 't3', from: 's1', to: 's2', symbols: ['0'] },
+          { id: 't4', from: 's1', to: 's0', symbols: ['1'] },
+          { id: 't5', from: 's2', to: 's1', symbols: ['0'] },
+          { id: 't6', from: 's2', to: 's2', symbols: ['1'] },
+        ],
+      },
+      dfa_contains_aba: {
+        mode: 'DFA',
+        sampleInput: 'baba',
+        states: [
+          { id: 's0', label: 'q0', x: 140, y: 225, isStart: true, isAccept: false },
+          { id: 's1', label: 'q1', x: 295, y: 225, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 450, y: 225, isStart: false, isAccept: false },
+          { id: 's3', label: 'q3', x: 605, y: 225, isStart: false, isAccept: true },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's1', symbols: ['a'] },
+          { id: 't2', from: 's0', to: 's0', symbols: ['b'] },
+          { id: 't3', from: 's1', to: 's1', symbols: ['a'] },
+          { id: 't4', from: 's1', to: 's2', symbols: ['b'] },
+          { id: 't5', from: 's2', to: 's3', symbols: ['a'] },
+          { id: 't6', from: 's2', to: 's0', symbols: ['b'] },
+          { id: 't7', from: 's3', to: 's3', symbols: ['a', 'b'] },
+        ],
+      },
+      nfa_ends_abb: {
+        mode: 'NFA',
+        sampleInput: 'aabb',
+        states: [
+          { id: 's0', label: 'q0', x: 145, y: 225, isStart: true, isAccept: false },
+          { id: 's1', label: 'q1', x: 300, y: 225, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 455, y: 225, isStart: false, isAccept: false },
+          { id: 's3', label: 'q3', x: 610, y: 225, isStart: false, isAccept: true },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's0', symbols: ['a', 'b'] },
+          { id: 't2', from: 's0', to: 's1', symbols: ['a'] },
+          { id: 't3', from: 's1', to: 's2', symbols: ['b'] },
+          { id: 't4', from: 's2', to: 's3', symbols: ['b'] },
+        ],
+      },
+      nfa_opt_prefix_101: {
+        mode: 'NFA',
+        sampleInput: '101',
+        states: [
+          { id: 's0', label: 'q0', x: 140, y: 225, isStart: true, isAccept: false },
+          { id: 's1', label: 'q1', x: 295, y: 225, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 450, y: 225, isStart: false, isAccept: false },
+          { id: 's3', label: 'q3', x: 605, y: 225, isStart: false, isAccept: true },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's0', symbols: ['0'] },
+          { id: 't2', from: 's0', to: 's1', symbols: [EPSILON, '1'] },
+          { id: 't3', from: 's1', to: 's2', symbols: ['0'] },
+          { id: 't4', from: 's2', to: 's3', symbols: ['1'] },
+        ],
+      },
+      nfa_00_or_11: {
+        mode: 'NFA',
+        sampleInput: '10110',
+        states: [
+          { id: 's0', label: 'q0', x: 160, y: 225, isStart: true, isAccept: false },
+          { id: 's1', label: 'q1', x: 350, y: 140, isStart: false, isAccept: false },
+          { id: 's2', label: 'q2', x: 350, y: 310, isStart: false, isAccept: false },
+          { id: 's3', label: 'q3', x: 540, y: 225, isStart: false, isAccept: true },
+        ],
+        transitions: [
+          { id: 't1', from: 's0', to: 's0', symbols: ['0', '1'] },
+          { id: 't2', from: 's0', to: 's1', symbols: ['0'] },
+          { id: 't3', from: 's1', to: 's3', symbols: ['0'] },
+          { id: 't4', from: 's0', to: 's2', symbols: ['1'] },
+          { id: 't5', from: 's2', to: 's3', symbols: ['1'] },
+          { id: 't6', from: 's3', to: 's3', symbols: ['0', '1'] },
+        ],
+      },
+    };
+
+    function loadSelectedPreset() {
+      const key = document.getElementById('preset-select').value;
+      if (key === 'nfa_regex_abb') {
+        document.getElementById('regex-input').value = '(a|b)*abb';
+        compileRegexToNFA();
+        return;
+      }
+      const preset = PRESETS[key];
+      if (!preset) return;
+      pushUndoSnapshot();
+      appState.states = JSON.parse(JSON.stringify(preset.states));
+      appState.transitions = JSON.parse(JSON.stringify(preset.transitions));
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = null;
+      appState.transitionSourceId = null;
+      document.getElementById('sim-input').value = preset.sampleInput;
+      setAutomatonMode(preset.mode, true);
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+      showToast(`Loaded preset: ${document.getElementById('preset-select').selectedOptions[0].text}`);
+    }
+
+    function setAutomatonMode(mode, silent = false) {
+      appState.mode = mode === 'NFA' ? 'NFA' : 'DFA';
+      const dfaBtn = document.getElementById('btn-mode-dfa');
+      const nfaBtn = document.getElementById('btn-mode-nfa');
+      const convBtn = document.getElementById('btn-convert-dfa');
+      const tag = document.getElementById('formal-type-tag');
+
+      const inactiveCls = 'tactile-btn px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 text-slate-500 hover:text-ink';
+      const activeCls = 'tactile-btn px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 bg-white text-ink shadow-sm border border-hairline';
+
+      dfaBtn.className = appState.mode === 'DFA' ? activeCls : inactiveCls;
+      nfaBtn.className = appState.mode === 'NFA' ? activeCls : inactiveCls;
+
+      convBtn.classList.toggle('hidden', appState.mode !== 'NFA');
+      convBtn.classList.toggle('flex', appState.mode === 'NFA');
+
+      if (appState.mode === 'DFA') {
+        tag.textContent = 'DFA';
+        tag.className = 'px-1.5 py-0.5 rounded bg-cobalt/10 text-cobalt font-semibold text-[10px]';
+      } else {
+        tag.textContent = 'NFA (ε)';
+        tag.className = 'px-1.5 py-0.5 rounded bg-terracotta/10 text-terracotta font-semibold text-[10px]';
+      }
+
+      if (!silent) {
+        renderAll();
+        resetSimulation();
+        const modeNames = {
+          DFA: 'Deterministic Finite Automaton (DFA)',
+          NFA: 'Nondeterministic Finite Automaton (NFA)',
+        };
+        showToast(`Switched mode to ${modeNames[appState.mode]}`);
+      }
+    }
+
+    function getAlphabet() {
+      const syms = new Set();
+      appState.transitions.forEach(t => {
+        t.symbols.forEach(s => {
+          if (!s || s === EPSILON) return;
+          syms.add(s);
+        });
+      });
+      if (syms.size === 0) {
+        syms.add('0');
+        syms.add('1');
+      }
+      return Array.from(syms).sort();
+    }
+
+    function updateFormalTupleDisplay() {
+      const qLabels = appState.states.map(s => s.label);
+      const sigma = getAlphabet();
+      const startSt = appState.states.find(s => s.isStart);
+      const acceptLabels = appState.states.filter(s => s.isAccept).map(s => s.label);
+
+      document.getElementById('tuple-q').textContent = qLabels.length ? `{${qLabels.join(', ')}}` : '∅';
+      document.getElementById('tuple-sigma').textContent = `{${sigma.join(', ')}}`;
+      document.getElementById('tuple-q0').textContent = startSt ? startSt.label : 'undefined';
+      document.getElementById('tuple-f').textContent = acceptLabels.length ? `{${acceptLabels.join(', ')}}` : '∅';
+    }
+
+    function validateAutomaton() {
+      const dot = document.getElementById('validation-dot');
+      const txt = document.getElementById('validation-text');
+      const sigma = getAlphabet();
+
+      if (appState.states.length === 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+        txt.textContent = 'Empty board — use Add State (S) or double-click the dot-grid to begin.';
+        return;
+      }
+
+      const startCount = appState.states.filter(s => s.isStart).length;
+      if (startCount !== 1) {
+        dot.className = 'w-2 h-2 rounded-full bg-terracotta shrink-0';
+        txt.textContent = 'Missing initial state q₀ — select a state and press Initial (I).';
+        return;
+      }
+
+      if (appState.mode === 'NFA') {
+        const epsCount = appState.transitions.filter(t => t.symbols.includes(EPSILON)).length;
+        dot.className = 'w-2 h-2 rounded-full bg-emeraldLab shrink-0';
+        txt.textContent = `Valid NFA over Σ = {${sigma.join(', ')}} (${appState.states.length} states, ${epsCount} ε-edge${epsCount === 1 ? '' : 's'}).`;
+        return;
+      }
+
+      for (const st of appState.states) {
+        const outgoing = appState.transitions.filter(t => t.from === st.id);
+        for (const t of outgoing) {
+          if (t.symbols.includes(EPSILON)) {
+            dot.className = 'w-2 h-2 rounded-full bg-terracotta shrink-0';
+            txt.textContent = `DFA Violation: ε-transition found on ${st.label}. Switch to NFA (ε) mode or remove ε.`;
+            return;
+          }
+        }
+        for (const sym of sigma) {
+          const matches = outgoing.filter(t => t.symbols.includes(sym));
+          if (matches.length > 1) {
+            dot.className = 'w-2 h-2 rounded-full bg-terracotta shrink-0';
+            txt.textContent = `Nondeterminism on δ(${st.label}, ${sym}): ${matches.length} outgoing edges. Switch to NFA mode.`;
+            return;
+          }
+          if (matches.length === 0) {
+            dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+            txt.textContent = `Incomplete DFA: δ(${st.label}, ${sym}) is undefined (missing outgoing arrow for '${sym}').`;
+            return;
+          }
+        }
+      }
+
+      dot.className = 'w-2 h-2 rounded-full bg-emeraldLab shrink-0';
+      txt.textContent = `Valid Complete DFA over Σ = {${sigma.join(', ')}}.`;
+    }
+
+    function convertNfaToDfa() {
+      const startSt = appState.states.find(s => s.isStart);
+      if (!startSt) {
+        showToast('Cannot convert: Define an initial start state q₀ first.');
+        return;
+      }
+
+      pushUndoSnapshot();
+      const sigma = getAlphabet();
+      const acceptIds = new Set(appState.states.filter(s => s.isAccept).map(s => s.id));
+
+      const startClosure = Array.from(computeEpsilonClosure([startSt.id]).closure).sort();
+      const subsetMap = new Map();
+      const queue = [];
+      const newStates = [];
+      const newTransitions = [];
+
+      const getKey = (arr) => arr.join('|') || 'DEAD';
+
+      const registerSubset = (idArr, idx) => {
+        const key = getKey(idArr);
+        if (subsetMap.has(key)) return subsetMap.get(key);
+        const stObj = {
+          id: `dfa_s_${idx}_${Date.now()}`,
+          label: `q${idx}`,
+          x: 150 + (idx % 5) * 130,
+          y: 160 + Math.floor(idx / 5) * 130,
+          isStart: idx === 0,
+          isAccept: idArr.some(id => acceptIds.has(id)),
+          subset: idArr,
+        };
+        subsetMap.set(key, stObj);
+        newStates.push(stObj);
+        queue.push(stObj);
+        return stObj;
+      };
+
+      registerSubset(startClosure, 0);
+
+      while (queue.length > 0) {
+        const currDfaSt = queue.shift();
+        sigma.forEach(sym => {
+          const moveSet = new Set();
+          currDfaSt.subset.forEach(nfaId => {
+            appState.transitions.forEach(t => {
+              if (t.from === nfaId && t.symbols.includes(sym)) {
+                moveSet.add(t.to);
+              }
+            });
+          });
+          const nextArr = moveSet.size > 0
+            ? Array.from(computeEpsilonClosure(moveSet).closure).sort()
+            : [];
+          const targetDfaSt = registerSubset(nextArr, newStates.length);
+
+          const existingEdge = newTransitions.find(
+            e => e.from === currDfaSt.id && e.to === targetDfaSt.id
+          );
+          if (existingEdge) {
+            if (!existingEdge.symbols.includes(sym)) existingEdge.symbols.push(sym);
+          } else {
+            newTransitions.push({
+              id: `dfa_t_${newTransitions.length}_${Date.now()}`,
+              from: currDfaSt.id,
+              to: targetDfaSt.id,
+              symbols: [sym],
+            });
+          }
+        });
+      }
+
+      appState.states = newStates;
+      appState.transitions = newTransitions;
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = null;
+      updateActionButtons();
+      setAutomatonMode('DFA', true);
+      renderAll();
+      resetSimulation();
+      showToast(`Subset Construction complete: Equivalent DFA has ${newStates.length} states.`);
+    }
+
+    function pushUndoSnapshot() {
+      undoStack.push(
+        JSON.stringify({
+          states: appState.states,
+          transitions: appState.transitions,
+          mode: appState.mode,
+        })
+      );
+      if (undoStack.length > 40) undoStack.shift();
+      redoStack.length = 0;
+      updateUndoRedoButtons();
+    }
+
+    function undoAction() {
+      if (undoStack.length === 0) return;
+      redoStack.push(
+        JSON.stringify({
+          states: appState.states,
+          transitions: appState.transitions,
+          mode: appState.mode,
+        })
+      );
+      const prev = JSON.parse(undoStack.pop());
+      appState.states = prev.states;
+      appState.transitions = prev.transitions;
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = null;
+      setAutomatonMode(prev.mode, true);
+      updateUndoRedoButtons();
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+      showToast('Undid last action');
+    }
+
+    function redoAction() {
+      if (redoStack.length === 0) return;
+      undoStack.push(
+        JSON.stringify({
+          states: appState.states,
+          transitions: appState.transitions,
+          mode: appState.mode,
+        })
+      );
+      const next = JSON.parse(redoStack.pop());
+      appState.states = next.states;
+      appState.transitions = next.transitions;
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = null;
+      setAutomatonMode(next.mode, true);
+      updateUndoRedoButtons();
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+      showToast('Redid action');
+    }
+
+    function updateUndoRedoButtons() {
+      const undoBtn = document.getElementById('btn-undo');
+      const redoBtn = document.getElementById('btn-redo');
+      if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+      if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2600);
+    }
+
+    function enterWorkspace() {
+      const ls = document.getElementById('launch-screen');
+      if (ls) ls.classList.add('hidden');
+    }
+
+    function showLaunchScreen() {
+      const ls = document.getElementById('launch-screen');
+      if (ls) ls.classList.remove('hidden');
+    }
+
+    function openCreditsModal() {
+      document.getElementById('credits-modal')?.classList.remove('hidden');
+    }
+
+    function closeCreditsModal() {
+      document.getElementById('credits-modal')?.classList.add('hidden');
+    }
+
+    function toggleSoundFeedback() {
+      appState.soundEnabled = !appState.soundEnabled;
+      document.getElementById('icon-sound-on')?.classList.toggle('hidden', !appState.soundEnabled);
+      document.getElementById('icon-sound-off')?.classList.toggle('hidden', appState.soundEnabled);
+      if (appState.soundEnabled) playUiClick(620);
+      showToast(appState.soundEnabled ? 'Sound feedback enabled' : 'Sound feedback muted');
+    }
+
+    function toggleExportMenu() {
+      document.getElementById('export-menu')?.classList.toggle('hidden');
+    }
+
+    function switchRightTab(tabName) {
+      ['formal', 'trace', 'batch'].forEach((t) => {
+        const panel = document.getElementById(`tab-panel-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tabName);
+        if (btn) {
+          btn.className =
+            t === tabName
+              ? 'tactile-btn pb-2 text-xs font-bold border-b-2 border-cobalt text-cobalt'
+              : 'tactile-btn pb-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-ink';
+        }
+      });
+    }
+
+    function setTool(toolName) {
+      appState.tool = toolName;
+      appState.transitionSourceId = null;
+      document.getElementById('temp-transition-line')?.classList.add('hidden');
+
+      ['select', 'pan', 'add-state', 'add-transition'].forEach((t) => {
+        const btn = document.getElementById(`tool-${t}`);
+        if (!btn) return;
+        const isActive = t === toolName;
+        btn.className = isActive
+          ? 'dock-btn tactile-btn group relative w-9 h-9 rounded-lg flex items-center justify-center bg-cobalt text-white shadow-sm'
+          : 'dock-btn tactile-btn group relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 hover:bg-paper hover:text-ink';
+        const badge = btn.querySelector('span');
+        if (badge) {
+          badge.className = isActive
+            ? 'absolute bottom-0.5 right-1 text-[8px] font-mono opacity-80'
+            : 'absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-400';
+        }
+      });
+
+      const svg = document.getElementById('automaton-svg');
+      if (svg) {
+        if (toolName === 'pan') svg.style.cursor = 'grab';
+        else if (toolName === 'add-state') svg.style.cursor = 'crosshair';
+        else if (toolName === 'add-transition') svg.style.cursor = 'cell';
+        else svg.style.cursor = 'default';
+      }
+
+      const hints = {
+        select: 'Click state/edge to select • Drag empty space: Multi-select • Double-click: Add/Accept',
+        pan: 'Drag anywhere on the dot-grid to scroll/pan the board • Scroll wheel to pan',
+        'add-state': 'Click anywhere on the dot-grid canvas to place a new state',
+        'add-transition': 'Drag from source state to target state (or click source then target)',
+      };
+      const hintEl = document.getElementById('tool-hint');
+      if (hintEl) hintEl.textContent = hints[toolName] || '';
+      renderAutomaton();
+      if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+    }
+
+    function updateViewportTransform() {
+      const vp = document.getElementById('viewport-group');
+      if (vp) {
+        vp.setAttribute(
+          'transform',
+          `translate(${appState.panX}, ${appState.panY}) scale(${appState.zoom})`
+        );
+      }
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (wrapper) {
+        wrapper.style.backgroundPosition = `${appState.panX}px ${appState.panY}px`;
+        wrapper.style.backgroundSize = `${20 * appState.zoom}px ${20 * appState.zoom}px`;
+      }
+    }
+
+    function zoomCanvas(delta, anchorSvg = null) {
+      const oldZoom = appState.zoom;
+      const newZoom = Math.min(2.2, Math.max(0.4, +(oldZoom + delta).toFixed(2)));
+      if (newZoom === oldZoom) return;
+      if (anchorSvg) {
+        appState.panX -= anchorSvg.x * (newZoom - oldZoom);
+        appState.panY -= anchorSvg.y * (newZoom - oldZoom);
+      }
+      appState.zoom = newZoom;
+      updateViewportTransform();
+      showToast(`Zoom: ${Math.round(newZoom * 100)}%`);
+    }
+
+    function resetZoomAndLayout() {
+      appState.zoom = 1;
+      appState.panX = 0;
+      appState.panY = 0;
+      updateViewportTransform();
+      showToast('View reset to 100%');
+    }
+
+    function clientToSvgCoords(clientX, clientY) {
+      const svg = document.getElementById('automaton-svg');
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - appState.panX) / appState.zoom,
+        y: (clientY - rect.top - appState.panY) / appState.zoom,
+      };
+    }
+
+    function triggerStateRipple(x, y, color = '#2563EB') {
+      const layer = document.getElementById('effects-layer');
+      if (!layer) return;
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', x);
+      circle.setAttribute('cy', y);
+      circle.setAttribute('r', NODE_RADIUS);
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', color);
+      circle.setAttribute('class', 'node-click-ripple');
+      layer.appendChild(circle);
+      setTimeout(() => circle.remove(), 500);
+    }
+
+    function getNextStateLabel() {
+      const existing = new Set(appState.states.map((s) => s.label));
+      let idx = 0;
+      while (existing.has(`q${idx}`)) idx++;
+      return `q${idx}`;
+    }
+
+    function addStateAt(x, y) {
+      pushUndoSnapshot();
+      const label = getNextStateLabel();
+      const id = `s_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      const isFirst = appState.states.length === 0;
+      const newState = {
+        id,
+        label,
+        x: Math.round(x),
+        y: Math.round(y),
+        isStart: isFirst,
+        isAccept: false,
+      };
+      appState.states.push(newState);
+      appState.selectedStateIds.clear();
+      appState.selectedStateIds.add(id);
+      appState.selectedTransitionId = null;
+
+      playUiClick(620, 0.05);
+      triggerStateRipple(newState.x, newState.y, '#2563EB');
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+      showToast(`Added state ${label}${isFirst ? ' (Initial q₀)' : ''}`);
+      if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+      return newState;
+    }
+
+    function upsertTransition(fromId, toId, symbolsArr) {
+      const cleaned = Array.from(
+        new Set(
+          symbolsArr
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((s) => (s.toLowerCase() === 'eps' || s.toLowerCase() === 'epsilon' ? EPSILON : s))
+        )
+      );
+      if (cleaned.length === 0) return;
+
+      pushUndoSnapshot();
+      const existing = appState.transitions.find((t) => t.from === fromId && t.to === toId);
+      if (existing) {
+        cleaned.forEach((sym) => {
+          if (!existing.symbols.includes(sym)) existing.symbols.push(sym);
+        });
+        appState.selectedTransitionId = existing.id;
+      } else {
+        const newTr = {
+          id: `t_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          from: fromId,
+          to: toId,
+          symbols: cleaned,
+        };
+        appState.transitions.push(newTr);
+        appState.selectedTransitionId = newTr.id;
+      }
+      appState.selectedStateIds.clear();
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+      if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+    }
+
+    function promptCreateOrEditTransition(fromId, toId) {
+      const fromSt = appState.states.find((s) => s.id === fromId);
+      const toSt = appState.states.find((s) => s.id === toId);
+      if (!fromSt || !toSt) return;
+      const existing = appState.transitions.find((t) => t.from === fromId && t.to === toId);
+      const defaultVal = existing
+        ? existing.symbols.join(', ')
+        : appState.mode === 'NFA'
+        ? '0'
+        : '0';
+
+      openModal(
+        `Transition: ${fromSt.label} → ${toSt.label}`,
+        `Enter comma-separated input symbols for δ(${fromSt.label}, x) = ${toSt.label}:`,
+        defaultVal,
+        (val) => {
+          const parts = val
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (parts.length > 0) {
+            upsertTransition(fromId, toId, parts);
+            showToast(`Saved transition ${fromSt.label} → ${toSt.label} (${parts.join(', ')})`);
+          }
+        },
+        true
+      );
+    }
+
+    function toggleSelectedAccept() {
+      if (appState.selectedStateIds.size === 0) return;
+      pushUndoSnapshot();
+      appState.states.forEach((st) => {
+        if (appState.selectedStateIds.has(st.id)) {
+          st.isAccept = !st.isAccept;
+          triggerStateRipple(st.x, st.y, '#059669');
+        }
+      });
+      renderAll();
+      resetSimulation();
+      showToast('Toggled accepting state (F)');
+      if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+    }
+
+    function toggleSelectedStart() {
+      if (appState.selectedStateIds.size !== 1) return;
+      const targetId = Array.from(appState.selectedStateIds)[0];
+      pushUndoSnapshot();
+      appState.states.forEach((st) => {
+        st.isStart = st.id === targetId;
+        if (st.isStart) triggerStateRipple(st.x, st.y, '#2563EB');
+      });
+      renderAll();
+      resetSimulation();
+      const st = appState.states.find((s) => s.id === targetId);
+      showToast(`Set ${st?.label || 'state'} as initial state q₀`);
+    }
+
+    function editSelectedItem() {
+      if (appState.selectedTransitionId) {
+        const tr = appState.transitions.find((t) => t.id === appState.selectedTransitionId);
+        if (!tr) return;
+        const fromSt = appState.states.find((s) => s.id === tr.from);
+        const toSt = appState.states.find((s) => s.id === tr.to);
+        openModal(
+          `Edit Transition: ${fromSt?.label || ''} → ${toSt?.label || ''}`,
+          'Enter comma-separated symbols (leave empty to delete transition):',
+          tr.symbols.join(', '),
+          (val) => {
+            const parts = val
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map((s) => (s.toLowerCase() === 'eps' || s.toLowerCase() === 'epsilon' ? EPSILON : s));
+            pushUndoSnapshot();
+            if (parts.length === 0) {
+              appState.transitions = appState.transitions.filter((t) => t.id !== tr.id);
+              appState.selectedTransitionId = null;
+            } else {
+              tr.symbols = Array.from(new Set(parts));
+            }
+            updateActionButtons();
+            renderAll();
+            resetSimulation();
+            if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+          },
+          true
+        );
+      } else if (appState.selectedStateIds.size === 1) {
+        const stId = Array.from(appState.selectedStateIds)[0];
+        const st = appState.states.find((s) => s.id === stId);
+        if (!st) return;
+        openModal(
+          `Rename State (${st.label})`,
+          'Enter a new state name:',
+          st.label,
+          (val) => {
+            const clean = val.trim();
+            if (!clean) return;
+            pushUndoSnapshot();
+            st.label = clean;
+            renderAll();
+            resetSimulation();
+          },
+          false
+        );
+      }
+    }
+
+    function deleteSelectedItem() {
+      if (appState.selectedTransitionId) {
+        pushUndoSnapshot();
+        appState.transitions = appState.transitions.filter(
+          (t) => t.id !== appState.selectedTransitionId
+        );
+        appState.selectedTransitionId = null;
+        updateActionButtons();
+        renderAll();
+        resetSimulation();
+        showToast('Deleted transition');
+      } else if (appState.selectedStateIds.size > 0) {
+        pushUndoSnapshot();
+        const delSet = new Set(appState.selectedStateIds);
+        appState.states = appState.states.filter((s) => !delSet.has(s.id));
+        appState.transitions = appState.transitions.filter(
+          (t) => !delSet.has(t.from) && !delSet.has(t.to)
+        );
+        if (appState.states.length > 0 && !appState.states.some((s) => s.isStart)) {
+          appState.states[0].isStart = true;
+        }
+        appState.selectedStateIds.clear();
+        updateActionButtons();
+        renderAll();
+        resetSimulation();
+        showToast('Deleted selected state(s)');
+      }
+    }
+
+    function alignSelectedStates(axis) {
+      if (appState.selectedStateIds.size < 2) return;
+      pushUndoSnapshot();
+      const selected = appState.states.filter((s) => appState.selectedStateIds.has(s.id));
+      if (axis === 'horizontal') {
+        const avgY = Math.round(selected.reduce((sum, s) => sum + s.y, 0) / selected.length);
+        selected.forEach((s) => (s.y = avgY));
+      } else {
+        const avgX = Math.round(selected.reduce((sum, s) => sum + s.x, 0) / selected.length);
+        selected.forEach((s) => (s.x = avgX));
+      }
+      renderAll();
+      showToast(`Aligned ${selected.length} states ${axis}ly`);
+    }
+
+    function clearCanvas() {
+      pushUndoSnapshot();
+      appState.states = [];
+      appState.transitions = [];
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = null;
+      appState.transitionSourceId = null;
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+      showToast('Canvas cleared');
+    }
+
+    function updateActionButtons() {
+      const stateCount = appState.selectedStateIds.size;
+      const hasEdge = Boolean(appState.selectedTransitionId);
+
+      const acceptBtn = document.getElementById('btn-toggle-accept');
+      const startBtn = document.getElementById('btn-set-start');
+      const editBtn = document.getElementById('btn-edit-selected');
+      const delBtn = document.getElementById('btn-delete-selected');
+      const multiBar = document.getElementById('multi-select-bar');
+      const multiCount = document.getElementById('multi-select-count');
+
+      if (acceptBtn) acceptBtn.disabled = stateCount === 0;
+      if (startBtn) startBtn.disabled = stateCount !== 1;
+      if (editBtn) editBtn.disabled = !(stateCount === 1 || hasEdge);
+      if (delBtn) delBtn.disabled = !(stateCount > 0 || hasEdge);
+
+      if (multiBar) {
+        multiBar.classList.toggle('hidden', stateCount < 2);
+        if (multiCount && stateCount >= 2) {
+          multiCount.textContent = `${stateCount} states selected`;
+        }
+      }
+    }
+
+    function openModal(title, desc, initialVal, onConfirm, showChips = true) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').textContent = desc;
+      const inp = document.getElementById('modal-input');
+      inp.value = initialVal;
+      document.getElementById('modal-symbol-chips')?.classList.toggle('hidden', !showChips);
+      modalCallback = onConfirm;
+      document.getElementById('editor-modal').classList.remove('hidden');
+      setTimeout(() => {
+        inp.focus();
+        inp.select();
+      }, 30);
+    }
+
+    function closeModal() {
+      document.getElementById('editor-modal').classList.add('hidden');
+      modalCallback = null;
+    }
+
+    function confirmModal() {
+      const val = document.getElementById('modal-input').value;
+      const cb = modalCallback;
+      closeModal();
+      if (cb) cb(val);
+    }
+
+    function insertSymbolChipInModal(sym) {
+      const inp = document.getElementById('modal-input');
+      const current = inp.value.trim();
+      if (!current) {
+        inp.value = sym;
+      } else {
+        const parts = current
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!parts.includes(sym)) parts.push(sym);
+        inp.value = parts.join(', ');
+      }
+      inp.focus();
+    }
+
+    function handleNodePointerDown(evt, stateId) {
+      evt.stopPropagation();
+      const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+
+      if (appState.tool === 'pan' || pointerState.spacePressed) {
+        pointerState.isPanning = true;
+        pointerState.panStartClient = { x: evt.clientX, y: evt.clientY };
+        pointerState.panStartOffset = { x: appState.panX, y: appState.panY };
+        return;
+      }
+
+      if (appState.tool === 'add-transition') {
+        pointerState.isDrawingEdge = true;
+        pointerState.edgeStartStateId = stateId;
+        appState.transitionSourceId = stateId;
+        const src = appState.states.find((s) => s.id === stateId);
+        const tempLine = document.getElementById('temp-transition-line');
+        if (src && tempLine) {
+          tempLine.setAttribute('x1', src.x);
+          tempLine.setAttribute('y1', src.y);
+          tempLine.setAttribute('x2', pt.x);
+          tempLine.setAttribute('y2', pt.y);
+          tempLine.classList.remove('hidden');
+        }
+        playUiClick(580);
+        renderAutomaton();
+        return;
+      }
+
+      appState.selectedTransitionId = null;
+      if (evt.shiftKey) {
+        if (appState.selectedStateIds.has(stateId)) {
+          appState.selectedStateIds.delete(stateId);
+        } else {
+          appState.selectedStateIds.add(stateId);
+        }
+      } else if (!appState.selectedStateIds.has(stateId)) {
+        appState.selectedStateIds.clear();
+        appState.selectedStateIds.add(stateId);
+      }
+
+      pointerState.isDraggingNode = true;
+      pointerState.hasMovedNode = false;
+      pointerState.dragStartSvg = pt;
+      pointerState.initialNodePositions.clear();
+      appState.states.forEach((st) => {
+        if (appState.selectedStateIds.has(st.id)) {
+          pointerState.initialNodePositions.set(st.id, { x: st.x, y: st.y });
+        }
+      });
+
+      const clickedSt = appState.states.find((s) => s.id === stateId);
+      if (clickedSt) triggerStateRipple(clickedSt.x, clickedSt.y, '#2563EB');
+      playUiClick(520);
+      updateActionButtons();
+      renderAutomaton();
+    }
+
+    function handleNodePointerUp(evt, stateId) {
+      if (pointerState.isDrawingEdge && pointerState.edgeStartStateId) {
+        evt.stopPropagation();
+        const fromId = pointerState.edgeStartStateId;
+        pointerState.isDrawingEdge = false;
+        pointerState.edgeStartStateId = null;
+        appState.transitionSourceId = null;
+        document.getElementById('temp-transition-line')?.classList.add('hidden');
+        renderAutomaton();
+        promptCreateOrEditTransition(fromId, stateId);
+      }
+    }
+
+    function handleNodeDoubleClick(evt, stateId) {
+      evt.stopPropagation();
+      appState.selectedStateIds.clear();
+      appState.selectedStateIds.add(stateId);
+      appState.selectedTransitionId = null;
+      updateActionButtons();
+      toggleSelectedAccept();
+    }
+
+    function handleEdgePointerDown(evt, transitionId) {
+      if (evt.shiftKey) return;
+      evt.stopPropagation();
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = transitionId;
+      playUiClick(540);
+      updateActionButtons();
+      renderAutomaton();
+    }
+
+    function handleEdgeDoubleClick(evt, transitionId) {
+      evt.stopPropagation();
+      appState.selectedStateIds.clear();
+      appState.selectedTransitionId = transitionId;
+      updateActionButtons();
+      editSelectedItem();
+    }
+
+    function setupSvgInteractions() {
+      const svg = document.getElementById('automaton-svg');
+      if (!svg) return;
+
+      svg.addEventListener('pointerdown', (evt) => {
+        if (evt.target.closest('[data-node-id]') || evt.target.closest('[data-edge-id]')) {
+          return;
+        }
+        const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+
+        if (evt.button === 1 || appState.tool === 'pan' || pointerState.spacePressed) {
+          pointerState.isPanning = true;
+          pointerState.panStartClient = { x: evt.clientX, y: evt.clientY };
+          pointerState.panStartOffset = { x: appState.panX, y: appState.panY };
+          svg.style.cursor = 'grabbing';
+          return;
+        }
+
+        if (appState.tool === 'add-state') {
+          addStateAt(pt.x, pt.y);
+          return;
+        }
+
+        if (appState.tool === 'add-transition') {
+          setTool('select');
+        }
+        pointerState.isMarquee = true;
+        pointerState.marqueeStart = pt;
+        pointerState.marqueeBaseSelection = evt.shiftKey
+          ? new Set(appState.selectedStateIds)
+          : new Set();
+        if (!evt.shiftKey) {
+          appState.selectedStateIds.clear();
+          appState.selectedTransitionId = null;
+          updateActionButtons();
+          renderAutomaton();
+        }
+        const mBox = document.getElementById('marquee-box');
+        if (mBox) {
+          mBox.setAttribute('x', pt.x);
+          mBox.setAttribute('y', pt.y);
+          mBox.setAttribute('width', 0);
+          mBox.setAttribute('height', 0);
+          mBox.classList.remove('hidden');
+        }
+      });
+
+      svg.addEventListener('dblclick', (evt) => {
+        if (evt.target.closest('[data-node-id]') || evt.target.closest('[data-edge-id]')) {
+          return;
+        }
+        const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+        addStateAt(pt.x, pt.y);
+      });
+
+      window.addEventListener('pointermove', (evt) => {
+        if (pointerState.isPanning && pointerState.panStartClient) {
+          appState.panX =
+            pointerState.panStartOffset.x + (evt.clientX - pointerState.panStartClient.x);
+          appState.panY =
+            pointerState.panStartOffset.y + (evt.clientY - pointerState.panStartClient.y);
+          updateViewportTransform();
+          return;
+        }
+
+        if (pointerState.isDraggingNode && pointerState.dragStartSvg) {
+          const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+          const dx = pt.x - pointerState.dragStartSvg.x;
+          const dy = pt.y - pointerState.dragStartSvg.y;
+          if (!pointerState.hasMovedNode && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+            pushUndoSnapshot();
+            pointerState.hasMovedNode = true;
+          }
+          if (pointerState.hasMovedNode) {
+            appState.states.forEach((st) => {
+              const initPos = pointerState.initialNodePositions.get(st.id);
+              if (initPos) {
+                st.x = Math.round(initPos.x + dx);
+                st.y = Math.round(initPos.y + dy);
+              }
+            });
+            renderAutomaton();
+          }
+          return;
+        }
+
+        if (pointerState.isDrawingEdge) {
+          const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+          const tempLine = document.getElementById('temp-transition-line');
+          if (tempLine) {
+            tempLine.setAttribute('x2', pt.x);
+            tempLine.setAttribute('y2', pt.y);
+          }
+          return;
+        }
+
+        if (pointerState.isMarquee && pointerState.marqueeStart) {
+          const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+          const x1 = Math.min(pointerState.marqueeStart.x, pt.x);
+          const y1 = Math.min(pointerState.marqueeStart.y, pt.y);
+          const x2 = Math.max(pointerState.marqueeStart.x, pt.x);
+          const y2 = Math.max(pointerState.marqueeStart.y, pt.y);
+
+          const mBox = document.getElementById('marquee-box');
+          if (mBox) {
+            mBox.setAttribute('x', x1);
+            mBox.setAttribute('y', y1);
+            mBox.setAttribute('width', x2 - x1);
+            mBox.setAttribute('height', y2 - y1);
+          }
+
+          const nextSel = new Set(pointerState.marqueeBaseSelection);
+          appState.states.forEach((st) => {
+            if (
+              st.x + NODE_RADIUS >= x1 &&
+              st.x - NODE_RADIUS <= x2 &&
+              st.y + NODE_RADIUS >= y1 &&
+              st.y - NODE_RADIUS <= y2
+            ) {
+              nextSel.add(st.id);
+            }
+          });
+          appState.selectedStateIds = nextSel;
+          updateActionButtons();
+          renderAutomaton();
+        }
+      });
+
+      const finishPointer = () => {
+        if (pointerState.isPanning) {
+          pointerState.isPanning = false;
+          pointerState.panStartClient = null;
+          svg.style.cursor = appState.tool === 'pan' ? 'grab' : 'default';
+        }
+        if (pointerState.isDraggingNode) {
+          pointerState.isDraggingNode = false;
+          pointerState.hasMovedNode = false;
+        }
+        if (pointerState.isDrawingEdge) {
+          pointerState.isDrawingEdge = false;
+          pointerState.edgeStartStateId = null;
+          appState.transitionSourceId = null;
+          document.getElementById('temp-transition-line')?.classList.add('hidden');
+          renderAutomaton();
+        }
+        if (pointerState.isMarquee) {
+          pointerState.isMarquee = false;
+          pointerState.marqueeStart = null;
+          document.getElementById('marquee-box')?.classList.add('hidden');
+        }
+      };
+
+      window.addEventListener('pointerup', finishPointer);
+      window.addEventListener('blur', finishPointer);
+
+      svg.addEventListener(
+        'wheel',
+        (evt) => {
+          evt.preventDefault();
+          if (evt.ctrlKey || evt.metaKey) {
+            const pt = clientToSvgCoords(evt.clientX, evt.clientY);
+            zoomCanvas(evt.deltaY < 0 ? 0.1 : -0.1, pt);
+          } else {
+            appState.panX -= evt.deltaX;
+            appState.panY -= evt.deltaY;
+            updateViewportTransform();
+          }
+        },
+        { passive: false }
+      );
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if (e.key === 'Escape') {
+          closeModal();
+          closeTutorialModal();
+          closeTheoryModal();
+          closeCreditsModal();
+          setTool('select');
+          return;
+        }
+
+        if (e.key === 'Enter' && !document.getElementById('editor-modal')?.classList.contains('hidden')) {
+          e.preventDefault();
+          confirmModal();
+          return;
+        }
+
+        if (isTyping) return;
+
+        if (e.code === 'Space' && !pointerState.spacePressed) {
+          pointerState.spacePressed = true;
+          svg.style.cursor = 'grab';
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redoAction();
+          else undoAction();
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redoAction();
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          appState.selectedStateIds = new Set(appState.states.map((s) => s.id));
+          appState.selectedTransitionId = null;
+          updateActionButtons();
+          renderAutomaton();
+          return;
+        }
+
+        const key = e.key.toLowerCase();
+        if (key === 'v') setTool('select');
+        else if (key === 'h') setTool('pan');
+        else if (key === 's') setTool('add-state');
+        else if (key === 't') setTool('add-transition');
+        else if (key === 'a') toggleSelectedAccept();
+        else if (key === 'i') toggleSelectedStart();
+        else if (key === 'e') editSelectedItem();
+        else if (key === 'x' || e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          deleteSelectedItem();
+        } else if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+          e.preventDefault();
+          const step = e.shiftKey ? 20 : 8;
+          const dx = key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0;
+          const dy = key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
+          if (appState.selectedStateIds.size > 0) {
+            appState.states.forEach((st) => {
+              if (appState.selectedStateIds.has(st.id)) {
+                st.x += dx;
+                st.y += dy;
+              }
+            });
+            renderAutomaton();
+          } else {
+            appState.panX -= dx * 2;
+            appState.panY -= dy * 2;
+            updateViewportTransform();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          pointerState.spacePressed = false;
+          svg.style.cursor = appState.tool === 'pan' ? 'grab' : 'default';
+        }
+      });
+    }
+
+    function renderAll() {
+      renderAutomaton();
+      updateFormalTupleDisplay();
+      renderTransitionTable();
+      validateAutomaton();
+    }
+
+    function renderAutomaton() {
+      const edgesLayer = document.getElementById('edges-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      if (!edgesLayer || !nodesLayer) return;
+
+      const snap = simState.history[simState.currentStep] || {
+        activeStates: new Set(),
+        traversedEdges: new Set(),
+      };
+      const activeSet = simState.isSimulating ? snap.activeStates : new Set();
+      const traversedSet = simState.isSimulating ? snap.traversedEdges : new Set();
+
+      let edgesHtml = '';
+      appState.transitions.forEach((tr) => {
+        const fromSt = appState.states.find((s) => s.id === tr.from);
+        const toSt = appState.states.find((s) => s.id === tr.to);
+        if (!fromSt || !toSt) return;
+
+        const isSelected = appState.selectedTransitionId === tr.id;
+        const isTraversed = traversedSet.has(tr.id);
+        const strokeColor = isTraversed ? '#D94E34' : isSelected ? '#2563EB' : '#18181B';
+        const markerId = isTraversed
+          ? 'url(#arrow-active)'
+          : isSelected
+          ? 'url(#arrow-selected)'
+          : 'url(#arrow-default)';
+        const labelStr = tr.symbols.join(', ');
+
+        let pathD = '';
+        let labelX = 0;
+        let labelY = 0;
+
+        if (tr.from === tr.to) {
+          const cx = fromSt.x;
+          const cy = fromSt.y - NODE_RADIUS;
+          pathD = `M ${cx - 12} ${cy + 2} C ${cx - 28} ${cy - 48}, ${cx + 28} ${cy - 48}, ${cx + 12} ${cy + 2}`;
+          labelX = cx;
+          labelY = cy - 42;
+        } else {
+          const dx = toSt.x - fromSt.x;
+          const dy = toSt.y - fromSt.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const hasReverse = appState.transitions.some(
+            (other) => other.from === tr.to && other.to === tr.from
+          );
+
+          if (hasReverse) {
+            const nx = -uy;
+            const ny = ux;
+            const curveOffset = 26;
+            const startX = fromSt.x + ux * NODE_RADIUS + nx * 6;
+            const startY = fromSt.y + uy * NODE_RADIUS + ny * 6;
+            const endX = toSt.x - ux * (NODE_RADIUS + 3) + nx * 6;
+            const endY = toSt.y - uy * (NODE_RADIUS + 3) + ny * 6;
+            const ctrlX = (fromSt.x + toSt.x) / 2 + nx * curveOffset * 1.8;
+            const ctrlY = (fromSt.y + toSt.y) / 2 + ny * curveOffset * 1.8;
+            pathD = `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+            labelX = (fromSt.x + toSt.x) / 2 + nx * (curveOffset + 8);
+            labelY = (fromSt.y + toSt.y) / 2 + ny * (curveOffset + 8);
+          } else {
+            const startX = fromSt.x + ux * NODE_RADIUS;
+            const startY = fromSt.y + uy * NODE_RADIUS;
+            const endX = toSt.x - ux * (NODE_RADIUS + 3);
+            const endY = toSt.y - uy * (NODE_RADIUS + 3);
+            pathD = `M ${startX.toFixed(1)} ${startY.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+            const nx = -uy;
+            const ny = ux;
+            labelX = (startX + endX) / 2 + nx * 13;
+            labelY = (startY + endY) / 2 + ny * 13;
+          }
+        }
+
+        const pillW = Math.max(22, labelStr.length * 7.5 + 10);
+        edgesHtml += `
+          <g data-edge-id="${tr.id}" class="cursor-pointer"
+             onpointerdown="handleEdgePointerDown(event, '${tr.id}')"
+             ondblclick="handleEdgeDoubleClick(event, '${tr.id}')">
+            <path d="${pathD}" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke" />
+            <path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="${isTraversed || isSelected ? 2.4 : 1.8}"
+                  marker-end="${markerId}" class="${isTraversed ? 'active-edge-march' : ''}" />
+            <rect x="${(labelX - pillW / 2).toFixed(1)}" y="${(labelY - 10).toFixed(1)}" width="${pillW}" height="18" rx="5"
+                  fill="${isTraversed ? '#FFF1EE' : isSelected ? '#EFF6FF' : '#FFFFFF'}"
+                  stroke="${isTraversed ? '#D94E34' : isSelected ? '#2563EB' : '#E2E0D8'}" stroke-width="1.1" />
+            <text x="${labelX.toFixed(1)}" y="${(labelY + 2.5).toFixed(1)}" text-anchor="middle"
+                  font-family="JetBrains Mono, monospace" font-size="11" font-weight="600"
+                  fill="${isTraversed ? '#D94E34' : isSelected ? '#2563EB' : '#18181B'}">${escapeHtml(labelStr)}</text>
+          </g>
+        `;
+      });
+      edgesLayer.innerHTML = edgesHtml;
+
+      let nodesHtml = '';
+      appState.states.forEach((st) => {
+        const isSelected = appState.selectedStateIds.has(st.id);
+        const isActive = activeSet.has(st.id);
+        const isSrc = appState.transitionSourceId === st.id;
+
+        const strokeColor = isActive
+          ? '#D94E34'
+          : isSelected || isSrc
+          ? '#2563EB'
+          : st.isAccept
+          ? '#059669'
+          : '#18181B';
+        const fillColor = isActive ? '#FFF1EE' : isSelected ? '#EFF6FF' : '#FFFFFF';
+
+        nodesHtml += `
+          <g data-node-id="${st.id}" class="cursor-pointer"
+             onpointerdown="handleNodePointerDown(event, '${st.id}')"
+             onpointerup="handleNodePointerUp(event, '${st.id}')"
+             ondblclick="handleNodeDoubleClick(event, '${st.id}')">
+            ${
+              st.isStart
+                ? `<line x1="${st.x - 54}" y1="${st.y}" x2="${st.x - NODE_RADIUS - 3}" y2="${st.y}"
+                         stroke="#2563EB" stroke-width="2.2" marker-end="url(#arrow-start)" />
+                   <text x="${st.x - 42}" y="${st.y - 7}" text-anchor="middle"
+                         font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2563EB">start</text>`
+                : ''
+            }
+            ${
+              isActive
+                ? `<circle cx="${st.x}" cy="${st.y}" r="${NODE_RADIUS}" fill="none" stroke="#D94E34" stroke-width="2.5" class="sim-pulse-ring" />`
+                : ''
+            }
+            <circle cx="${st.x}" cy="${st.y}" r="${NODE_RADIUS}" fill="${fillColor}"
+                    stroke="${strokeColor}" stroke-width="${isActive || isSelected ? 2.6 : 2}" filter="url(#state-shadow)" />
+            ${
+              st.isAccept
+                ? `<circle cx="${st.x}" cy="${st.y}" r="${NODE_RADIUS - 4.5}" fill="none" stroke="${strokeColor}" stroke-width="1.5" />`
+                : ''
+            }
+            <text x="${st.x}" y="${st.y + 4}" text-anchor="middle"
+                  font-family="JetBrains Mono, monospace" font-size="12" font-weight="700"
+                  fill="${isActive ? '#D94E34' : '#18181B'}">${escapeHtml(st.label)}</text>
+          </g>
+        `;
+      });
+      nodesLayer.innerHTML = nodesHtml;
+    }
+
+    function renderTransitionTable() {
+      const head = document.getElementById('transition-table-head');
+      const body = document.getElementById('transition-table-body');
+      if (!head || !body) return;
+
+      const sigma = getAlphabet();
+      const cols = appState.mode === 'NFA' ? [...sigma, EPSILON] : sigma;
+
+      head.innerHTML = `
+        <tr>
+          <th class="px-3 py-2 font-bold text-ink">State</th>
+          ${cols.map((c) => `<th class="px-3 py-2 font-bold text-center text-cobalt">${escapeHtml(c)}</th>`).join('')}
+        </tr>
+      `;
+
+      if (appState.states.length === 0) {
+        body.innerHTML = `<tr><td colspan="${cols.length + 1}" class="px-3 py-4 text-center text-slate-400">No states on canvas</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = appState.states
+        .map((st) => {
+          const prefix = `${st.isStart ? '→' : ''}${st.isAccept ? '*' : ''}`;
+          const cells = cols
+            .map((sym) => {
+              const targets = appState.transitions
+                .filter((t) => t.from === st.id && t.symbols.includes(sym))
+                .map((t) => appState.states.find((s) => s.id === t.to)?.label)
+                .filter(Boolean);
+              const valStr =
+                targets.length === 0
+                  ? '∅'
+                  : appState.mode === 'DFA'
+                  ? targets[0]
+                  : `{${targets.join(', ')}}`;
+              return `<td onclick="editTableCell('${st.id}', '${sym}')" class="px-3 py-2 text-center hover:bg-cobalt/10 cursor-pointer text-slate-700">${escapeHtml(valStr)}</td>`;
+            })
+            .join('');
+          return `
+            <tr class="hover:bg-paper/70">
+              <td class="px-3 py-2 font-bold text-ink whitespace-nowrap">${escapeHtml(prefix + st.label)}</td>
+              ${cells}
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function editTableCell(fromId, sym) {
+      const fromSt = appState.states.find((s) => s.id === fromId);
+      if (!fromSt) return;
+      const currentTargets = appState.transitions
+        .filter((t) => t.from === fromId && t.symbols.includes(sym))
+        .map((t) => appState.states.find((s) => s.id === t.to)?.label)
+        .filter(Boolean)
+        .join(', ');
+
+      openModal(
+        `Edit δ(${fromSt.label}, ${sym})`,
+        'Enter target state label(s) separated by commas (or leave blank for ∅):',
+        currentTargets,
+        (val) => {
+          const targetLabels = val
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          pushUndoSnapshot();
+          appState.transitions.forEach((t) => {
+            if (t.from === fromId) {
+              t.symbols = t.symbols.filter((s) => s !== sym);
+            }
+          });
+          appState.transitions = appState.transitions.filter((t) => t.symbols.length > 0);
+
+          targetLabels.forEach((lbl) => {
+            const targetSt = appState.states.find((s) => s.label === lbl);
+            if (targetSt) {
+              const ex = appState.transitions.find(
+                (t) => t.from === fromId && t.to === targetSt.id
+              );
+              if (ex) {
+                if (!ex.symbols.includes(sym)) ex.symbols.push(sym);
+              } else {
+                appState.transitions.push({
+                  id: `t_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                  from: fromId,
+                  to: targetSt.id,
+                  symbols: [sym],
+                });
+              }
+            }
+          });
+          renderAll();
+          resetSimulation();
+        },
+        false
+      );
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function exportAutomatonJSON() {
+      const payload = JSON.stringify(
+        {
+          app: 'DFACE',
+          mode: appState.mode,
+          states: appState.states,
+          transitions: appState.transitions,
+        },
+        null,
+        2
+      );
+      downloadBlob(new Blob([payload], { type: 'application/json' }), 'dface_automaton.json');
+      showToast('Exported JSON file');
+    }
+
+    function triggerImportJSON() {
+      document.getElementById('json-import-file')?.click();
+    }
+
+    function handleImportJSONFile(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.states) || !Array.isArray(parsed.transitions)) {
+            throw new Error('Invalid automaton JSON format.');
+          }
+          pushUndoSnapshot();
+          appState.states = parsed.states;
+          appState.transitions = parsed.transitions;
+          appState.selectedStateIds.clear();
+          appState.selectedTransitionId = null;
+          setAutomatonMode(parsed.mode || 'DFA', true);
+          updateActionButtons();
+          renderAll();
+          resetSimulation();
+          showToast('Imported automaton JSON');
+        } catch (err) {
+          showToast(`Import failed: ${err.message}`);
+        }
+      };
+      reader.readAsText(file);
+      evt.target.value = '';
+    }
+
+    function exportDiagramSVG() {
+      const svgEl = document.getElementById('automaton-svg');
+      if (!svgEl) return;
+      const serializer = new XMLSerializer();
+      const source = serializer.serializeToString(svgEl);
+      downloadBlob(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }), 'dface_diagram.svg');
+      showToast('Exported SVG diagram');
+    }
+
+    function exportDiagramPNG() {
+      const svgEl = document.getElementById('automaton-svg');
+      if (!svgEl) return;
+      const rect = svgEl.getBoundingClientRect();
+      const serializer = new XMLSerializer();
+      const source = serializer.serializeToString(svgEl);
+      const img = new Image();
+      const svgBlob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(800, rect.width * 2);
+        canvas.height = Math.max(500, rect.height * 2);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FAF9F6';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => {
+          if (blob) downloadBlob(blob, 'dface_diagram.png');
+          showToast('Exported PNG image');
+        });
+      };
+      img.src = url;
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function computeEpsilonClosure(stateIds) {
+      const closure = new Set(stateIds);
+      const traversedEdges = new Set();
+      const stack = Array.from(stateIds);
+
+      while (stack.length > 0) {
+        const curr = stack.pop();
+        appState.transitions.forEach((tr) => {
+          if (tr.from === curr && tr.symbols.includes(EPSILON)) {
+            traversedEdges.add(tr.id);
+            if (!closure.has(tr.to)) {
+              closure.add(tr.to);
+              stack.push(tr.to);
+            }
+          }
+        });
+      }
+      return { closure, traversedEdges };
+    }
+
+    function buildSimulationTrace(inputStr) {
+      const startSt = appState.states.find((s) => s.isStart);
+      if (!startSt) {
+        return [{ symbol: null, activeStates: new Set(), traversedEdges: new Set() }];
+      }
+
+      const initRes =
+        appState.mode === 'DFA'
+          ? { closure: new Set([startSt.id]), traversedEdges: new Set() }
+          : computeEpsilonClosure([startSt.id]);
+
+      const trace = [
+        {
+          symbol: null,
+          activeStates: initRes.closure,
+          traversedEdges: initRes.traversedEdges,
+        },
+      ];
+
+      let currentStates = initRes.closure;
+
+      for (let i = 0; i < inputStr.length; i++) {
+        const ch = inputStr[i];
+        const nextDirect = new Set();
+        const edgesUsed = new Set();
+
+        currentStates.forEach((stId) => {
+          appState.transitions.forEach((tr) => {
+            if (tr.from !== stId) return;
+            if (tr.symbols.includes(ch)) {
+              nextDirect.add(tr.to);
+              edgesUsed.add(tr.id);
+            }
+          });
+        });
+
+        if (appState.mode === 'DFA') {
+          currentStates = nextDirect;
+          trace.push({
+            symbol: ch,
+            activeStates: currentStates,
+            traversedEdges: edgesUsed,
+          });
+        } else {
+          const epsRes = computeEpsilonClosure(nextDirect);
+          epsRes.traversedEdges.forEach((eid) => edgesUsed.add(eid));
+          currentStates = epsRes.closure;
+          trace.push({
+            symbol: ch,
+            activeStates: currentStates,
+            traversedEdges: edgesUsed,
+          });
+        }
+      }
+
+      return trace;
+    }
+
+    function isAcceptedSnapshot(snap) {
+      if (!snap || !snap.activeStates) return false;
+      const acceptIds = new Set(appState.states.filter((s) => s.isAccept).map((s) => s.id));
+      for (const id of snap.activeStates) {
+        if (acceptIds.has(id)) return true;
+      }
+      return false;
+    }
+
+    function formatStateSet(idSet) {
+      if (!idSet || idSet.size === 0) return '∅';
+      const labels = Array.from(idSet)
+        .map((id) => appState.states.find((s) => s.id === id)?.label)
+        .filter(Boolean);
+      return `{${labels.join(', ')}}`;
+    }
+
+    function resetSimulation() {
+      stopPlayback();
+      const raw = document.getElementById('sim-input')?.value ?? '';
+      simState.input = raw;
+      simState.history = buildSimulationTrace(raw);
+      simState.currentStep = 0;
+      simState.isSimulating = false;
+      renderSimulationUI();
+      renderAutomaton();
+    }
+
+    function runInstantTest() {
+      stopPlayback();
+      const raw = document.getElementById('sim-input')?.value ?? '';
+      simState.input = raw;
+      simState.history = buildSimulationTrace(raw);
+      simState.currentStep = simState.history.length - 1;
+      simState.isSimulating = true;
+      renderSimulationUI();
+      renderAutomaton();
+      if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+    }
+
+    function stepForward() {
+      if (simState.history.length === 0) {
+        simState.input = document.getElementById('sim-input')?.value ?? '';
+        simState.history = buildSimulationTrace(simState.input);
+      }
+      simState.isSimulating = true;
+      if (simState.currentStep < simState.history.length - 1) {
+        simState.currentStep++;
+      } else {
+        stopPlayback();
+      }
+      renderSimulationUI();
+      renderAutomaton();
+      if (typeof checkHandsOnProgress === 'function') checkHandsOnProgress();
+    }
+
+    function stepBackward() {
+      stopPlayback();
+      if (simState.currentStep > 0) {
+        simState.currentStep--;
+        simState.isSimulating = simState.currentStep > 0;
+      }
+      renderSimulationUI();
+      renderAutomaton();
+    }
+
+    function scrubToStep(stepIdx) {
+      stopPlayback();
+      if (stepIdx >= 0 && stepIdx < simState.history.length) {
+        simState.currentStep = stepIdx;
+        simState.isSimulating = true;
+        renderSimulationUI();
+        renderAutomaton();
+      }
+    }
+
+    function togglePlayPause() {
+      if (simState.timer) {
+        stopPlayback();
+        return;
+      }
+      if (simState.currentStep >= simState.history.length - 1) {
+        simState.currentStep = 0;
+      }
+      simState.isSimulating = true;
+      renderSimulationUI();
+      renderAutomaton();
+      document.getElementById('icon-play')?.classList.add('hidden');
+      document.getElementById('icon-pause')?.classList.remove('hidden');
+      document.getElementById('play-pause-label').textContent = 'Pause';
+
+      simState.timer = setInterval(() => {
+        if (simState.currentStep < simState.history.length - 1) {
+          stepForward();
+        } else {
+          stopPlayback();
+        }
+      }, simState.speedMs);
+    }
+
+    function stopPlayback() {
+      if (simState.timer) {
+        clearInterval(simState.timer);
+        simState.timer = null;
+      }
+      document.getElementById('icon-play')?.classList.remove('hidden');
+      document.getElementById('icon-pause')?.classList.add('hidden');
+      const lbl = document.getElementById('play-pause-label');
+      if (lbl) lbl.textContent = 'Play';
+    }
+
+    function updatePlaybackSpeed() {
+      const val = Number(document.getElementById('sim-speed-slider')?.value || 3);
+      const map = { 1: [1200, '0.5x'], 2: [850, '0.75x'], 3: [600, '1.0x'], 4: [350, '1.5x'], 5: [180, '2.5x'] };
+      const [ms, label] = map[val] || [600, '1.0x'];
+      simState.speedMs = ms;
+      const lbl = document.getElementById('sim-speed-label');
+      if (lbl) lbl.textContent = label;
+      if (simState.timer) {
+        stopPlayback();
+        togglePlayPause();
+      }
+    }
+
+    function renderSimulationUI() {
+      const totalSteps = Math.max(0, simState.history.length - 1);
+      const step = simState.currentStep;
+      const snap = simState.history[step] || { activeStates: new Set() };
+
+      const counter = document.getElementById('tape-step-counter');
+      if (counter) counter.textContent = `Step ${step} / ${totalSteps}`;
+
+      const activeDisp = document.getElementById('active-states-display');
+      if (activeDisp) activeDisp.textContent = formatStateSet(snap.activeStates);
+
+      const badge = document.getElementById('sim-status-badge');
+      if (badge) {
+        if (!simState.isSimulating) {
+          badge.textContent = 'READY';
+          badge.className =
+            'px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono bg-paper border border-hairline text-slate-600';
+        } else if (step < totalSteps) {
+          badge.textContent = 'STEPPING';
+          badge.className =
+            'px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono bg-cobalt/15 border border-cobalt/30 text-cobalt';
+        } else if (isAcceptedSnapshot(snap)) {
+          badge.textContent = 'ACCEPTED';
+          badge.className =
+            'px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono bg-emeraldLab/15 border border-emeraldLab/35 text-emeraldLab';
+        } else {
+          badge.textContent = 'REJECTED';
+          badge.className =
+            'px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono bg-terracotta/15 border border-terracotta/35 text-terracotta';
+        }
+      }
+
+      const tapeEl = document.getElementById('input-tape');
+      if (tapeEl) {
+        const chars = simState.input.length > 0 ? simState.input.split('') : [EPSILON];
+        tapeEl.innerHTML = chars
+          .map((ch, idx) => {
+            const cellStep = idx + 1;
+            const isHead = simState.isSimulating && step === cellStep;
+            const isRead = simState.isSimulating && step > cellStep;
+            return `
+              <div onclick="scrubToStep(${cellStep})" class="relative flex flex-col items-center cursor-pointer group">
+                <span class="text-[10px] font-mono leading-none mb-1 ${isHead ? 'text-terracotta font-bold' : 'text-transparent'}">▼</span>
+                <div class="w-8 h-8 rounded-lg border font-mono text-xs font-bold flex items-center justify-center transition-colors ${
+                  isHead
+                    ? 'bg-terracotta text-white border-terracotta shadow-sm'
+                    : isRead
+                    ? 'bg-cobalt/10 text-cobalt border-cobalt/30'
+                    : 'bg-white text-ink border-hairline group-hover:border-cobalt'
+                }">${escapeHtml(ch)}</div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      const traceContainer = document.getElementById('trace-log-container');
+      if (traceContainer) {
+        traceContainer.innerHTML = simState.history
+          .map((item, idx) => {
+            const isCurr = idx === step && simState.isSimulating;
+            const symTxt = idx === 0 ? 'Start (ε-closure)' : `Read '${item.symbol}'`;
+            return `
+              <div onclick="scrubToStep(${idx})" class="p-2 rounded-lg border cursor-pointer flex items-center justify-between ${
+                isCurr
+                  ? 'bg-terracotta/10 border-terracotta text-ink font-semibold'
+                  : 'bg-paper border-hairline text-slate-600 hover:border-cobalt'
+              }">
+                <span>${idx}. ${escapeHtml(symTxt)}</span>
+                <span class="font-bold text-terracotta">${escapeHtml(formatStateSet(item.activeStates))}</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function runBatchTests() {
+      const lines = (document.getElementById('batch-input')?.value || '').split('\n');
+      const resultsEl = document.getElementById('batch-results');
+      if (!resultsEl) return;
+
+      resultsEl.innerHTML = lines
+        .map((rawLine) => {
+          const trimmed = rawLine.trim();
+          const testStr = trimmed === EPSILON ? '' : trimmed;
+          const trace = buildSimulationTrace(testStr);
+          const finalSnap = trace[trace.length - 1];
+          const pass = isAcceptedSnapshot(finalSnap);
+          const displayStr = testStr === '' ? 'ε (empty)' : testStr;
+          return `
+            <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border ${
+              pass
+                ? 'bg-emeraldLab/10 border-emeraldLab/30 text-emeraldLab'
+                : 'bg-terracotta/10 border-terracotta/30 text-terracotta'
+            }">
+              <span class="font-semibold text-ink">${escapeHtml(displayStr)}</span>
+              <span class="font-bold">${pass ? 'PASS ✓' : 'FAIL ✕'}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function isLiteralChar(ch) {
+      return /[a-zA-Z0-9ε]/.test(ch);
+    }
+
+    function regexToPostfix(regex) {
+      const clean = regex.replace(/\s+/g, '');
+      if (!clean) throw new Error('Empty regular expression');
+      let explicit = '';
+      for (let i = 0; i < clean.length; i++) {
+        const c1 = clean[i];
+        explicit += c1;
+        if (i + 1 < clean.length) {
+          const c2 = clean[i + 1];
+          if (
+            (isLiteralChar(c1) || c1 === ')' || c1 === '*' || c1 === '+') &&
+            (isLiteralChar(c2) || c2 === '(')
+          ) {
+            explicit += '.';
+          }
+        }
+      }
+
+      const prec = { '|': 1, '.': 2, '*': 3, '+': 3 };
+      const out = [];
+      const stack = [];
+      for (const ch of explicit) {
+        if (isLiteralChar(ch)) {
+          out.push(ch);
+        } else if (ch === '(') {
+          stack.push(ch);
+        } else if (ch === ')') {
+          while (stack.length && stack[stack.length - 1] !== '(') out.push(stack.pop());
+          if (!stack.length) throw new Error('Mismatched parentheses');
+          stack.pop();
+        } else if (prec[ch]) {
+          while (
+            stack.length &&
+            prec[stack[stack.length - 1]] &&
+            prec[stack[stack.length - 1]] >= prec[ch]
+          ) {
+            out.push(stack.pop());
+          }
+          stack.push(ch);
+        } else {
+          throw new Error(`Unsupported token '${ch}'`);
+        }
+      }
+      while (stack.length) {
+        const op = stack.pop();
+        if (op === '(') throw new Error('Mismatched parentheses');
+        out.push(op);
+      }
+      return out.join('');
+    }
+
+    function regexToNfaFragment(regex) {
+      const postfix = regexToPostfix(regex);
+      let nextId = 0;
+      const newState = () => `rx_${nextId++}`;
+      const stack = [];
+
+      for (const ch of postfix) {
+        if (isLiteralChar(ch)) {
+          const s = newState();
+          const e = newState();
+          stack.push({ start: s, accept: e, transitions: [{ from: s, to: e, sym: ch }] });
+        } else if (ch === '.') {
+          const b = stack.pop();
+          const a = stack.pop();
+          if (!a || !b) throw new Error('Invalid concatenation');
+          stack.push({
+            start: a.start,
+            accept: b.accept,
+            transitions: [...a.transitions, ...b.transitions, { from: a.accept, to: b.start, sym: EPSILON }],
+          });
+        } else if (ch === '|') {
+          const b = stack.pop();
+          const a = stack.pop();
+          if (!a || !b) throw new Error('Invalid union |');
+          const s = newState();
+          const e = newState();
+          stack.push({
+            start: s,
+            accept: e,
+            transitions: [
+              ...a.transitions,
+              ...b.transitions,
+              { from: s, to: a.start, sym: EPSILON },
+              { from: s, to: b.start, sym: EPSILON },
+              { from: a.accept, to: e, sym: EPSILON },
+              { from: b.accept, to: e, sym: EPSILON },
+            ],
+          });
+        } else if (ch === '*') {
+          const a = stack.pop();
+          if (!a) throw new Error('Invalid Kleene star *');
+          const s = newState();
+          const e = newState();
+          stack.push({
+            start: s,
+            accept: e,
+            transitions: [
+              ...a.transitions,
+              { from: s, to: a.start, sym: EPSILON },
+              { from: s, to: e, sym: EPSILON },
+              { from: a.accept, to: a.start, sym: EPSILON },
+              { from: a.accept, to: e, sym: EPSILON },
+            ],
+          });
+        } else if (ch === '+') {
+          const a = stack.pop();
+          if (!a) throw new Error('Invalid plus +');
+          const s = newState();
+          const e = newState();
+          stack.push({
+            start: s,
+            accept: e,
+            transitions: [
+              ...a.transitions,
+              { from: s, to: a.start, sym: EPSILON },
+              { from: a.accept, to: a.start, sym: EPSILON },
+              { from: a.accept, to: e, sym: EPSILON },
+            ],
+          });
+        }
+      }
+      if (stack.length !== 1) throw new Error('Malformed regular expression');
+      return stack[0];
+    }
+
+    function compileRegexToNFA() {
+      const expr = document.getElementById('regex-input')?.value || '';
+      try {
+        const frag = regexToNfaFragment(expr);
+        pushUndoSnapshot();
+        const idSet = new Set([frag.start, frag.accept]);
+        frag.transitions.forEach((t) => {
+          idSet.add(t.from);
+          idSet.add(t.to);
+        });
+        const ordered = [
+          frag.start,
+          ...Array.from(idSet).filter((id) => id !== frag.start && id !== frag.accept),
+          frag.accept,
+        ];
+
+        const cols = Math.min(5, Math.max(3, Math.ceil(Math.sqrt(ordered.length))));
+        appState.states = ordered.map((rawId, idx) => ({
+          id: rawId,
+          label: `q${idx}`,
+          x: 135 + (idx % cols) * 125,
+          y: 135 + Math.floor(idx / cols) * 115,
+          isStart: rawId === frag.start,
+          isAccept: rawId === frag.accept,
+        }));
+
+        const merged = [];
+        frag.transitions.forEach((t) => {
+          const ex = merged.find((m) => m.from === t.from && m.to === t.to);
+          if (ex) {
+            if (!ex.symbols.includes(t.sym)) ex.symbols.push(t.sym);
+          } else {
+            merged.push({
+              id: `t_${merged.length}_${Date.now()}`,
+              from: t.from,
+              to: t.to,
+              symbols: [t.sym],
+            });
+          }
+        });
+        appState.transitions = merged;
+        appState.selectedStateIds.clear();
+        appState.selectedTransitionId = null;
+        setAutomatonMode('NFA', true);
+        updateActionButtons();
+        renderAll();
+        resetSimulation();
+        showToast(`Compiled R = ${expr} into ${appState.states.length}-state NFA`);
+      } catch (err) {
+        showToast(`Regex error: ${err.message}`);
+      }
+    }
+
+    let currentTutorialStep = 0;
+    const TUTORIAL_STEPS = [
+      {
+        title: '1. Dot-Grid Canvas, Panning & Cursor Multi-Select',
+        html: `
+          <div class="p-3 rounded-xl bg-paper border border-hairline">
+            <svg viewBox="0 0 280 125" class="w-full h-28">
+              <g class="tut-group-shift">
+                <circle cx="85" cy="62" r="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+                <text x="85" y="66" text-anchor="middle" font-family="JetBrains Mono" font-size="10" font-weight="700">q0</text>
+                <circle cx="155" cy="62" r="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+                <text x="155" y="66" text-anchor="middle" font-family="JetBrains Mono" font-size="10" font-weight="700">q1</text>
+              </g>
+              <rect x="45" y="25" width="0" height="0" rx="4" fill="rgba(37,99,235,0.1)" stroke="#2563EB" stroke-dasharray="4,3" class="tut-marquee-rect" />
+            </svg>
+          </div>
+          <p><strong>Select &amp; Multi-Select (<kbd class="px-1.5 py-0.5 bg-paper border border-hairline rounded font-mono">V</kbd>):</strong> Drag across empty dot-grid space to box-select multiple states and move or align them together. Hold <kbd class="px-1.5 py-0.5 bg-paper border border-hairline rounded font-mono">Space</kbd> or use <kbd class="px-1.5 py-0.5 bg-paper border border-hairline rounded font-mono">H</kbd> to pan the board.</p>
+        `,
+        demo: () => setTool('select'),
+      },
+      {
+        title: '2. Creating States, Accepting Rings & Transitions',
+        html: `
+          <p><strong>Add States (<kbd class="px-1.5 py-0.5 bg-paper border border-hairline rounded font-mono">S</kbd>):</strong> Select the <strong>+ Add State</strong> tool on the left dock and click anywhere on the canvas—or simply <strong>double-click</strong> any empty spot.</p>
+          <p><strong>Connect Transitions (<kbd class="px-1.5 py-0.5 bg-paper border border-hairline rounded font-mono">T</kbd>):</strong> Drag from a source state to a target state (or onto itself for a self-loop) and enter comma-separated symbols like <code class="font-mono text-cobalt">0, 1</code> or <code class="font-mono text-terracotta">ε</code>.</p>
+        `,
+        demo: () => setTool('add-state'),
+      },
+      {
+        title: '3. DFA, NFA (ε), Regex Compiler & Subset Construction',
+        html: `
+          <p>Switch seamlessly between <strong>DFA</strong> and <strong>NFA (ε)</strong> in the top bar. In NFA mode, click <strong>NFA → DFA</strong> to run Powerset / Subset Construction automatically, or type any regular expression like <code class="font-mono text-cobalt">(a|b)*abb</code> and click <strong>Regex → NFA</strong>.</p>
+        `,
+        demo: () => setAutomatonMode('NFA'),
+      },
+      {
+        title: '4. Interactive Tape Stepping & Keyboard Shortcuts',
+        html: `
+          <p>Type an input string in the right-hand <strong>String Simulator</strong> and click <strong>Play</strong>, <strong>Step Forward</strong>, or click any tape cell to scrub through states in real time.</p>
+          <div class="grid grid-cols-2 gap-2 font-mono text-[11px]">
+            <div class="p-2 rounded bg-paper border border-hairline"><strong>V / H / S / T</strong> — Switch tools</div>
+            <div class="p-2 rounded bg-paper border border-hairline"><strong>A / I</strong> — Accept / Initial q₀</div>
+            <div class="p-2 rounded bg-paper border border-hairline"><strong>E / X</strong> — Edit / Delete</div>
+            <div class="p-2 rounded bg-paper border border-hairline"><strong>Ctrl+Z / Y</strong> — Undo / Redo</div>
+          </div>
+        `,
+        demo: () => runInstantTest(),
+      },
+    ];
+
+    function openTutorialModal(step = 0) {
+      document.getElementById('tutorial-modal')?.classList.remove('hidden');
+      renderTutorialStep(step);
+    }
+
+    function closeTutorialModal() {
+      document.getElementById('tutorial-modal')?.classList.add('hidden');
+    }
+
+    function renderTutorialStep(step) {
+      currentTutorialStep = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, step));
+      const data = TUTORIAL_STEPS[currentTutorialStep];
+      document.getElementById('tutorial-body').innerHTML = `
+        <h4 class="text-sm font-bold text-ink">${data.title}</h4>
+        ${data.html}
+      `;
+      TUTORIAL_STEPS.forEach((_, i) => {
+        const pill = document.getElementById(`tut-pill-${i}`);
+        if (pill) {
+          pill.className =
+            i === currentTutorialStep
+              ? 'tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border border-cobalt bg-cobalt/10 text-cobalt text-center'
+              : 'tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border border-hairline bg-paper text-slate-600 text-center';
+        }
+      });
+      document.getElementById('tut-prev-btn').disabled = currentTutorialStep === 0;
+      document.getElementById('tut-next-btn').textContent =
+        currentTutorialStep === TUTORIAL_STEPS.length - 1 ? 'Finish' : 'Next Step →';
+    }
+
+    function nextTutorialStep() {
+      if (currentTutorialStep < TUTORIAL_STEPS.length - 1) {
+        renderTutorialStep(currentTutorialStep + 1);
+      } else {
+        closeTutorialModal();
+      }
+    }
+
+    function runTutorialLiveDemo() {
+      const fn = TUTORIAL_STEPS[currentTutorialStep]?.demo;
+      closeTutorialModal();
+      if (fn) fn();
+    }
+
+    let currentTheoryStep = 0;
+    const THEORY_TOPICS = [
+      {
+        title: '3. Nondeterministic Finite Automata (NFA)',
+        preset: 'nfa_ends_abb',
+        html: `
+          <p>An <strong>NFA</strong> relaxes DFA rules: a state may have 0, 1, or multiple outgoing arrows on the same symbol, plus spontaneous <strong>ε-transitions</strong>. An NFA accepts a string if <em>at least one</em> computation path lands in an accepting state.</p>
+        `,
+      },
+      {
+        title: '2. Step-by-Step Guide: Designing a DFA',
+        preset: 'dfa_div_3',
+        html: `
+          <p><strong>Step 1:</strong> Identify what property your states need to remember (e.g., remainder mod 3, or the last 2 characters seen).</p>
+          <p><strong>Step 2:</strong> Create one state per memory condition, mark the starting condition as <strong>q₀</strong>, and mark all goal conditions with a double circle (<strong>F</strong>).</p>
+          <p><strong>Step 3:</strong> From every state, route each alphabet symbol to the next memory condition.</p>
+        `,
+      },
+      {
+        title: '3. Nondeterministic Finite Automata (NFA) & RFA',
+        preset: 'nfa_ends_abb',
+        html: `
+          <p>An <strong>NFA</strong> relaxes DFA rules: a state may have 0, 1, or multiple outgoing arrows on the same symbol, plus spontaneous <strong>ε-transitions</strong>. An NFA accepts a string if <em>at least one</em> computation path lands in an accepting state.</p>
+          <p>A <strong>Regular Finite Automaton (RFA)</strong> generalizes edges even further by labeling arrows directly with regular expressions.</p>
+        `,
+      },
+      {
+        title: '4. ε-Closure & Subset Construction (NFA → DFA)',
+        preset: 'nfa_opt_prefix_101',
+        html: `
+          <p>The <strong>ε-closure</strong> of a set of states S is all states reachable from S using zero or more ε-arrows. Using <strong>Powerset / Subset Construction</strong>, any NFA with n states can be converted into an equivalent DFA whose states represent subsets of Q.</p>
+        `,
+      },
+    ];
+
+    function openTheoryModal(step = 0) {
+      document.getElementById('theory-modal')?.classList.remove('hidden');
+      renderTheoryStep(step);
+    }
+
+    function closeTheoryModal() {
+      document.getElementById('theory-modal')?.classList.add('hidden');
+    }
+
+    function renderTheoryStep(step) {
+      currentTheoryStep = Math.max(0, Math.min(THEORY_TOPICS.length - 1, step));
+      const topic = THEORY_TOPICS[currentTheoryStep];
+      document.getElementById('theory-body').innerHTML = `
+        <h4 class="text-sm font-bold text-ink">${topic.title}</h4>
+        ${topic.html}
+      `;
+      THEORY_TOPICS.forEach((_, i) => {
+        const pill = document.getElementById(`theory-pill-${i}`);
+        if (pill) {
+          pill.className =
+            i === currentTheoryStep
+              ? 'tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border border-emeraldLab bg-emeraldLab/15 text-emeraldLab text-center'
+              : 'tactile-btn flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold border border-hairline bg-paper text-slate-600 text-center';
+        }
+      });
+      document.getElementById('theory-prev-btn').disabled = currentTheoryStep === 0;
+      document.getElementById('theory-next-btn').textContent =
+        currentTheoryStep === THEORY_TOPICS.length - 1 ? 'Done' : 'Next Topic →';
+    }
+
+    function nextTheoryStep() {
+      if (currentTheoryStep < THEORY_TOPICS.length - 1) {
+        renderTheoryStep(currentTheoryStep + 1);
+      } else {
+        closeTheoryModal();
+      }
+    }
+
+    function loadTheoryExampleOnCanvas() {
+      const presetKey = THEORY_TOPICS[currentTheoryStep]?.preset || 'dfa_ends_01';
+      closeTheoryModal();
+      enterWorkspace();
+      const sel = document.getElementById('preset-select');
+      if (sel) sel.value = presetKey;
+      loadSelectedPreset();
+    }
+
+    const handsOnState = {
+      active: false,
+      track: 'dfa',
+      stepIdx: 0,
+    };
+
+    const HANDSON_TRACKS = {
+      dfa: [
+        {
+          title: 'Step 1: Select the Add State Tool (S)',
+          instruction: 'Click the highlighted <strong>+ Add State (S)</strong> button on the left dock.',
+          targetId: 'tool-add-state',
+          check: () => appState.tool === 'add-state' || appState.states.length >= 2,
+          hint: () => `Active tool: ${appState.tool}`,
+          autoDo: () => setTool('add-state'),
+        },
+        {
+          title: 'Step 2: Place Two States (q0 & q1)',
+          instruction: 'Click twice on the dot-grid paper to create <strong>q0</strong> (left) and <strong>q1</strong> (right).',
+          targetId: 'canvas-wrapper',
+          check: () => appState.states.length >= 2,
+          hint: () => `States on canvas: ${appState.states.length} / 2`,
+          autoDo: () => {
+            if (appState.states.length < 1) addStateAt(220, 225);
+            if (appState.states.length < 2) addStateAt(440, 225);
+          },
+        },
+        {
+          title: 'Step 3: Mark q1 as an Accepting State (F)',
+          instruction: 'Select <strong>q1</strong> and click the highlighted <strong>Accept (A)</strong> double-circle icon.',
+          targetId: 'btn-toggle-accept',
+          check: () => appState.states.some((s) => s.isAccept),
+          hint: () => `Accepting states: ${appState.states.filter((s) => s.isAccept).length}`,
+          autoDo: () => {
+            const q1 = appState.states[1] || appState.states[0];
+            if (q1) {
+              appState.selectedStateIds = new Set([q1.id]);
+              toggleSelectedAccept();
+            }
+          },
+        },
+        {
+          title: 'Step 4: Connect Transitions (Ends with "1")',
+          instruction: 'Use <strong>Add Transition (T)</strong> to connect <strong>q0 → q0</strong> on <code>0</code>, <strong>q0 → q1</strong> on <code>1</code>, <strong>q1 → q1</strong> on <code>1</code>, and <strong>q1 → q0</strong> on <code>0</code>.',
+          targetId: 'tool-add-transition',
+          check: () => appState.transitions.length >= 2,
+          hint: () => `Transitions created: ${appState.transitions.length}`,
+          autoDo: () => {
+            const [q0, q1] = appState.states;
+            if (q0 && q1) {
+              upsertTransition(q0.id, q0.id, ['0']);
+              upsertTransition(q0.id, q1.id, ['1']);
+              upsertTransition(q1.id, q1.id, ['1']);
+              upsertTransition(q1.id, q0.id, ['0']);
+            }
+          },
+        },
+        {
+          title: 'Step 5: Evaluate String "101"',
+          instruction: 'Click <strong>Evaluate</strong> in the String Simulator panel on the right to verify acceptance!',
+          targetId: 'right-simulator-drawer',
+          check: () => simState.isSimulating,
+          hint: () => `Status: ${simState.isSimulating ? 'Simulated!' : 'Waiting for Evaluate'}`,
+          autoDo: () => {
+            document.getElementById('sim-input').value = '101';
+            runInstantTest();
+          },
+        },
+      ],
+      nfa: [
+        {
+          title: 'Step 1: Switch to NFA (ε) Mode',
+          instruction: 'Click <strong>NFA (ε)</strong> in the top mode switcher.',
+          targetId: 'header-mode-zone',
+          check: () => appState.mode === 'NFA',
+          hint: () => `Current mode: ${appState.mode}`,
+          autoDo: () => setAutomatonMode('NFA'),
+        },
+        {
+          title: 'Step 2: Create 3 States (q0, q1, q2)',
+          instruction: 'Use <strong>Add State (S)</strong> to place 3 states on the board.',
+          targetId: 'tool-add-state',
+          check: () => appState.states.length >= 3,
+          hint: () => `States placed: ${appState.states.length} / 3`,
+          autoDo: () => {
+            while (appState.states.length < 3) {
+              addStateAt(180 + appState.states.length * 170, 225);
+            }
+          },
+        },
+        {
+          title: 'Step 3: Connect "a" and Optional "b" (ε-Transition)',
+          instruction: 'Connect <strong>q0 → q1</strong> on <code>a</code>, and <strong>q1 → q2</strong> on <code>b, ε</code>, with <strong>q2</strong> accepting.',
+          targetId: 'tool-add-transition',
+          check: () => appState.transitions.some((t) => t.symbols.includes(EPSILON)),
+          hint: () => `ε-transitions: ${appState.transitions.filter((t) => t.symbols.includes(EPSILON)).length}`,
+          autoDo: () => {
+            const [q0, q1, q2] = appState.states;
+            if (q0 && q1 && q2) {
+              q2.isAccept = true;
+              upsertTransition(q0.id, q1.id, ['a']);
+              upsertTransition(q1.id, q2.id, ['b', EPSILON]);
+              renderAll();
+            }
+          },
+        },
+        {
+          title: 'Step 4: Simulate Input "a"',
+          instruction: 'Type <code>a</code> in the simulator and click <strong>Evaluate</strong> to watch ε-closure accept!',
+          targetId: 'right-simulator-drawer',
+          check: () => simState.isSimulating,
+          hint: () => `Status: ${simState.isSimulating ? 'Simulated!' : 'Click Evaluate'}`,
+          autoDo: () => {
+            document.getElementById('sim-input').value = 'a';
+            runInstantTest();
+          },
+        },
+      ],
+    };
+
+    function clearHandsOnHighlights() {
+      document.querySelectorAll('.handson-target-ring').forEach((el) => {
+        el.classList.remove('handson-target-ring');
+      });
+    }
+
+    function startHandsOnLab(track = 'dfa') {
+      handsOnState.active = true;
+      handsOnState.track = track;
+      handsOnState.stepIdx = 0;
+      clearCanvas();
+      setAutomatonMode(track === 'nfa' ? 'NFA' : 'DFA', true);
+      document.getElementById('handson-coach-panel')?.classList.remove('hidden');
+      document.getElementById('ho-track-dfa').className =
+        track === 'dfa'
+          ? 'tactile-btn px-2 py-0.5 rounded-md bg-white text-ink shadow-2xs'
+          : 'tactile-btn px-2 py-0.5 rounded-md text-slate-500 hover:text-ink';
+      document.getElementById('ho-track-nfa').className =
+        track === 'nfa'
+          ? 'tactile-btn px-2 py-0.5 rounded-md bg-white text-ink shadow-2xs'
+          : 'tactile-btn px-2 py-0.5 rounded-md text-slate-500 hover:text-ink';
+      renderHandsOnCoach();
+    }
+
+    function closeHandsOnLab() {
+      handsOnState.active = false;
+      clearHandsOnHighlights();
+      document.getElementById('handson-coach-panel')?.classList.add('hidden');
+    }
+
+    function renderHandsOnCoach() {
+      if (!handsOnState.active) return;
+      const steps = HANDSON_TRACKS[handsOnState.track];
+      const step = steps[handsOnState.stepIdx];
+      if (!step) return;
+
+      clearHandsOnHighlights();
+      if (step.targetId) {
+        document.getElementById(step.targetId)?.classList.add('handson-target-ring');
+      }
+
+      document.getElementById('ho-step-label').textContent = `Step ${handsOnState.stepIdx + 1} of ${steps.length}`;
+      document.getElementById('ho-progress-bar').style.width = `${Math.round(
+        ((handsOnState.stepIdx + 1) / steps.length) * 100
+      )}%`;
+      document.getElementById('ho-title').textContent = step.title;
+      document.getElementById('ho-instruction').innerHTML = step.instruction;
+      document.getElementById('ho-hint-box').textContent = step.hint();
+
+      const done = step.check();
+      const badge = document.getElementById('ho-goal-badge');
+      badge.textContent = done ? 'Completed ✓' : 'In Progress...';
+      badge.className = done
+        ? 'px-2 py-0.5 rounded bg-emeraldLab/15 text-emeraldLab font-semibold text-[10px]'
+        : 'px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 font-semibold text-[10px]';
+
+      document.getElementById('ho-prev-btn').disabled = handsOnState.stepIdx === 0;
+      document.getElementById('ho-next-btn').textContent =
+        handsOnState.stepIdx === steps.length - 1 ? 'Finish ✓' : 'Next →';
+    }
+
+    function checkHandsOnProgress() {
+      if (!handsOnState.active) return;
+      renderHandsOnCoach();
+    }
+
+    function prevHandsOnStep() {
+      if (handsOnState.stepIdx > 0) {
+        handsOnState.stepIdx--;
+        renderHandsOnCoach();
+      }
+    }
+
+    function nextHandsOnStep() {
+      const steps = HANDSON_TRACKS[handsOnState.track];
+      if (handsOnState.stepIdx < steps.length - 1) {
+        handsOnState.stepIdx++;
+        renderHandsOnCoach();
+      } else {
+        closeHandsOnLab();
+        showToast('Hands-On Lab completed!');
+      }
+    }
+
+    function autoCompleteCurrentHandsOnStep() {
+      const steps = HANDSON_TRACKS[handsOnState.track];
+      const step = steps[handsOnState.stepIdx];
+      if (step?.autoDo) step.autoDo();
+      renderHandsOnCoach();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupSvgInteractions();
+      const preset = PRESETS.dfa_ends_01;
+      appState.states = JSON.parse(JSON.stringify(preset.states));
+      appState.transitions = JSON.parse(JSON.stringify(preset.transitions));
+      setAutomatonMode('DFA', true);
+      updateActionButtons();
+      renderAll();
+      resetSimulation();
+    });
+  </script>
+</body>
+</html>
